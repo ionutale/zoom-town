@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 /// A pickup reported by the car. Task 5 fills in the balloon payload; until
 /// then the physics only needs the type to stay in the result contract.
@@ -20,6 +21,8 @@ enum CarTuning {
 
     static let acceleration: Float = 6
     static let brakeMultiplier: Float = 2.2
+    /// Used by the race session when the car is frozen or has finished.
+    static let coastBrakeMultiplier: Float = 2
 
     /// Steering eases from 2.2 rad/s when slow to 1.6 rad/s at cruise.
     static let steerLow: Float = 2.2
@@ -30,8 +33,10 @@ enum CarTuning {
     static let boostDuration: Double = 2
     static let maxCharges = 3
 
-    /// A guardrail touch asks for 10% less than the current target speed.
+    /// A guardrail touch asks for 10% less in Assisted and 35% less in
+    /// Advanced, so Advanced has to earn its speed back after a wall.
     static let railTargetFactor: Float = 0.9
+    static let advancedRailTargetFactor: Float = 0.65
 
     /// The web's drag steering dead zone is 6 px out of 64 px to full lock.
     static let steerDeadZone: Double = 6.0 / 64.0
@@ -72,7 +77,9 @@ enum CarTuning {
         let boost: Float = boosting
             ? (advanced ? advancedBoostMultiplier : boostMultiplier)
             : 1
-        let rail: Float = railContact ? railTargetFactor : 1
+        let rail: Float = railContact
+            ? (advanced ? advancedRailTargetFactor : railTargetFactor)
+            : 1
         return base * boost * rail
     }
 
@@ -82,12 +89,9 @@ enum CarTuning {
     }
 }
 
-/// The observable car pose. `progress` and `lateral` are the car's position on
-/// the circuit, so the renderer never needs the raw world position.
-///
-/// `heading` is the world heading: the spline tangent rotated by the car's
-/// steering error. With no steering the error is zero, so the car follows the
-/// road exactly; steering rotates it relative to the road and makes it drift.
+/// The observable car pose. `progress` and `lateral` are derived from the
+/// car's world position with `TrackSpline.project`, so the renderer never
+/// needs the raw world point. `heading` is the world heading.
 struct CarState: Equatable, Sendable {
     var progress: Float
     var lateral: Float
@@ -122,21 +126,16 @@ struct CarStepResult: Equatable, Sendable {
 /// auto-recovery. A pure value type with no renderer dependencies, so the
 /// tests can run the whole race loop without a scene.
 ///
-/// The web car integrates a world position and projects it back onto the
-/// track. The iOS state is already `progress` + `lateral`, so the same motion
-/// is integrated in the track frame: progress moves by the forward component
-/// of the heading and lateral by the sideways component. That keeps the car
-/// on the road when the child is not steering, while a rail touch still clamps
-/// the car and costs 10% of the target speed.
+/// The car integrates a world-space position and heading like the web car.
+/// `progress` and `lateral` are only the projected view of that position. An
+/// unsteered car therefore drives straight until a curve, the guardrail or the
+/// autopilot changes its heading.
 struct CarPhysics {
     var state: CarState
 
-    /// The last safe pose, used by auto-recover. The boost charges and the
-    /// remaining boost survive a recovery; the pose and speed do not.
-    private var safeProgress: Float = 0
-    private var safeLateral: Float = 0
-    /// The heading error relative to the tangent, not the world heading.
-    private var safeHeadingError: Float = 0
+    private var position = SIMD3<Float>.zero
+    private var safePosition = SIMD3<Float>.zero
+    private var safeHeading: Float = 0
     private var started = false
 
     private var idleTime: Double = 0
@@ -192,50 +191,67 @@ struct CarPhysics {
 
         updateInput(dt: dt, isSteering: isSteering, advanced: advanced)
 
-        let frame = track.spline.sample(at: state.progress)
-        let tangentHeading = Self.heading(of: frame.tangent)
-        var error = Self.shortestAngle(state.heading - tangentHeading)
+        let before = track.spline.project(position)
+        let beforeFrame = track.spline.sample(at: before.progress)
+        let tangentHeading = Self.heading(of: beforeFrame.tangent)
 
         updateSpeed(dt: dt, advanced: advanced, steer: steer)
 
-        error -= steer * CarTuning.steeringRate(speed: state.speed) * dt
-        // The car's heading error is only damped a little; steering is what
-        // moves the car off the centreline. The track frame carries the car
-        // around the circuit, so an idle car stays on the road.
-        error *= 1 - CarTuning.tangentFollow * dt
+        state.heading -= steer * CarTuning.steeringRate(speed: state.speed) * dt
+        // No permanent auto-follow: the car only follows the tangent a tiny
+        // amount. The real auto-steer assist is earned by hitting a rail.
+        state.heading += Self.shortestAngle(tangentHeading - state.heading)
+            * CarTuning.tangentFollow
+            * dt
 
-        let advance = state.speed * dt
-        state.progress = TrackSpline.wrap(
-            state.progress + advance * Self.cosine(error) / track.length
-        )
-        state.lateral += advance * Self.sine(error)
+        position.x += Self.sine(state.heading) * state.speed * dt
+        position.z += Self.cosine(state.heading) * state.speed * dt
+
+        let near = track.spline.project(position)
         state.onRail = false
-
-        let halfWidth = track.width / 2
-        if abs(state.lateral) > halfWidth {
-            let sign: Float = state.lateral < 0 ? -1 : 1
-            state.lateral = sign * halfWidth
+        if abs(near.lateral) > track.width / 2 {
+            let sign: Float = near.lateral < 0 ? -1 : 1
+            let nearFrame = track.spline.sample(at: near.progress)
+            // Keep the along-track component; only remove the sideways
+            // overshoot so the car slides along the rail instead of pinning.
+            position = nearFrame.position
+                + nearFrame.normal * (sign * track.width / 2)
             state.onRail = true
-            // Slide along the rail instead of pinning the car into it.
-            error *= 1 - CarTuning.railSlideAlign
+            state.heading += Self.shortestAngle(tangentHeading - state.heading)
+                * CarTuning.railSlideAlign
         }
+
+        let after = track.spline.project(position)
+        let afterFrame = track.spline.sample(at: after.progress)
 
         if state.autopilot {
-            error -= error * min(1, dt * CarTuning.autopilotAlignRate)
-            state.lateral -= state.lateral * min(1, dt * CarTuning.autopilotPullRate)
+            state.heading += Self.shortestAngle(tangentHeading - state.heading)
+                * min(1, dt * CarTuning.autopilotAlignRate)
+            let pull = min(1, dt * CarTuning.autopilotPullRate)
+            position += afterFrame.normal * (-after.lateral * pull)
         }
 
-        let recovered = updateRecovery(dt: dt, track: track, headingError: &error)
+        let recovered = updateRecovery(
+            dt: dt,
+            track: track,
+            after: after,
+            afterFrame: afterFrame
+        )
 
         if state.boostRemaining > 0 {
             state.boostRemaining = max(0, state.boostRemaining - Double(dt))
         }
 
-        state.progress = TrackSpline.wrap(state.progress)
-        state.lateral = track.spline.clamp(state.lateral)
+        // Publish the projected view of the authoritative world position.
+        let final = track.spline.project(position)
+        state.progress = final.progress
+        state.lateral = track.spline.clamp(final.lateral)
+        state.heading = Self.shortestAngle(state.heading)
 
-        let after = track.spline.sample(at: state.progress)
-        state.heading = Self.shortestAngle(Self.heading(of: after.tangent) + error)
+        if abs(final.lateral) > track.width / 2 {
+            let frame = track.spline.sample(at: final.progress)
+            position = frame.position + frame.normal * state.lateral
+        }
 
         return CarStepResult(
             state: state,
@@ -306,10 +322,11 @@ struct CarPhysics {
     private mutating func updateRecovery(
         dt: Float,
         track: TrackDef,
-        headingError: inout Float
+        after: TrackProjection,
+        afterFrame: TrackSample
     ) -> Bool {
-        // `cos(error)` is the car's forward direction dotted with the tangent.
-        let forwardDot = Self.cosine(headingError)
+        let forwardDot = Self.sine(state.heading) * afterFrame.tangent.x
+            + Self.cosine(state.heading) * afterFrame.tangent.z
 
         if forwardDot < CarTuning.wrongWayDot {
             wrongWayTime += Double(dt)
@@ -325,11 +342,10 @@ struct CarPhysics {
 
         safeTimer += Double(dt)
         if safeTimer > CarTuning.safeSampleSeconds,
-           abs(state.lateral) < track.width / 2 - CarTuning.safeMargin,
+           abs(after.lateral) < track.width / 2 - CarTuning.safeMargin,
            forwardDot > CarTuning.safeForwardDot {
-            safeProgress = state.progress
-            safeLateral = state.lateral
-            safeHeadingError = headingError
+            safePosition = position
+            safeHeading = state.heading
             safeTimer = 0
         }
 
@@ -339,11 +355,10 @@ struct CarPhysics {
         }
 
         // Recover to the last safe pose, keeping the earned boost.
-        state.progress = TrackSpline.wrap(safeProgress)
-        state.lateral = safeLateral
+        position = safePosition
+        state.heading = safeHeading
         state.speed = 0
         state.onRail = false
-        headingError = safeHeadingError
         stuckTime = 0
         wrongWayTime = 0
         safeTimer = 0
@@ -355,11 +370,11 @@ struct CarPhysics {
     private mutating func startIfNeeded(track: TrackDef) {
         guard !started else { return }
         let frame = track.spline.sample(at: state.progress)
+        position = frame.position
+            + frame.normal * track.spline.clamp(state.lateral)
         state.heading = Self.heading(of: frame.tangent)
-        state.progress = TrackSpline.wrap(state.progress)
-        safeProgress = state.progress
-        safeLateral = state.lateral
-        safeHeadingError = 0
+        safePosition = position
+        safeHeading = state.heading
         started = true
     }
 
