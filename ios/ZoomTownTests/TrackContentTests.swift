@@ -64,6 +64,46 @@ import simd
         #expect(bounds.extents.y > 1.4)
     }
 
+    @Test func popRingFacesUpFromTheChaseCamera() {
+        let ring = EffectsScene.popRingPart()
+        #expect(ring.indices.count == 20 * 6)
+
+        for start in stride(from: 0, to: ring.indices.count, by: 3) {
+            let a = ring.positions[Int(ring.indices[start])]
+            let b = ring.positions[Int(ring.indices[start + 1])]
+            let c = ring.positions[Int(ring.indices[start + 2])]
+            #expect(
+                simd_cross(b - a, c - a).y > 0,
+                "triangle \(start / 3) is wound downwards"
+            )
+            #expect(ring.normals[Int(ring.indices[start])].y > 0.99)
+        }
+    }
+
+    @Test func dinoFernsFanOutInXZInsteadOfOneVerticalPlane() {
+        let fronds = DinoValleyScene.fernParts(
+            at: .zero,
+            color: RenderPalette.grass
+        )
+        #expect(fronds.count == 6)
+
+        let centres = fronds.map { frond -> SIMD3<Float> in
+            let sum = frond.positions.reduce(SIMD3<Float>.zero, +)
+            return sum / Float(frond.positions.count)
+        }
+        let xs = centres.map(\.x)
+        let zs = centres.map(\.z)
+        let spanX = (xs.max() ?? 0) - (xs.min() ?? 0)
+        let spanZ = (zs.max() ?? 0) - (zs.min() ?? 0)
+        #expect(spanX > 0.3, "fronds only spread \(spanX) on X")
+        #expect(spanZ > 0.3, "fronds only spread \(spanZ) on Z")
+
+        let octants = Set(centres.map { centre in
+            Int(((atan2(centre.z, centre.x) + .pi) / (.pi / 4)).rounded(.down))
+        })
+        #expect(octants.count >= 4, "fronds clump into a pinwheel")
+    }
+
     @Test func popAndConfettiUsePoolsAndExpire() {
         let effects = EffectsScene()
         #expect(effects.activeParticles == 0)

@@ -186,19 +186,22 @@ final class EffectsScene {
     }
 
     /// A flat white annulus lying on the XZ plane, matching the web's
-    /// `RingGeometry(0.28, 0.38, 20)`. The disc fallback keeps the pop visible
-    /// if mesh generation ever fails.
-    private static func makePopRing() -> MeshResource {
-        let inner: Float = 0.28
-        let outer: Float = 0.38
-        let segments = 20
+    /// `RingGeometry(0.28, 0.38, 20)`. Quads are wound counter-clockwise when
+    /// seen from +Y so the ring's front face points at the chase camera. The
+    /// disc fallback keeps the pop visible if mesh generation ever fails.
+    static func popRingPart(
+        inner: Float = 0.28,
+        outer: Float = 0.38,
+        segments: Int = 20
+    ) -> MeshPart {
+        let count = max(3, segments)
         var positions: [SIMD3<Float>] = []
         var normals: [SIMD3<Float>] = []
         var indices: [UInt32] = []
 
-        for index in 0..<segments {
-            let start = Float(index) / Float(segments) * 2 * .pi
-            let end = Float(index + 1) / Float(segments) * 2 * .pi
+        for index in 0..<count {
+            let start = Float(index) / Float(count) * 2 * .pi
+            let end = Float(index + 1) / Float(count) * 2 * .pi
             let base = UInt32(positions.count)
             positions.append(contentsOf: [
                 [cos(start) * inner, 0, sin(start) * inner],
@@ -209,16 +212,29 @@ final class EffectsScene {
             normals.append(contentsOf: [
                 [0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]
             ])
+            // inner(start), outer(end), outer(start) is +Y. The old
+            // inner/outer/outer order produced a downward-facing ring that
+            // RealityKit culled from above.
             indices.append(contentsOf: [
-                base, base + 1, base + 2,
-                base, base + 2, base + 3
+                base, base + 2, base + 1,
+                base, base + 3, base + 2
             ])
         }
 
+        return MeshPart(
+            positions: positions,
+            normals: normals,
+            indices: indices,
+            color: RenderPalette.white
+        )
+    }
+
+    private static func makePopRing() -> MeshResource {
+        let part = popRingPart()
         var descriptor = MeshDescriptor(name: "PopRing")
-        descriptor.positions = MeshBuffers.Positions(positions)
-        descriptor.normals = MeshBuffers.Normals(normals)
-        descriptor.primitives = .triangles(indices)
+        descriptor.positions = MeshBuffers.Positions(part.positions)
+        descriptor.normals = MeshBuffers.Normals(part.normals)
+        descriptor.primitives = .triangles(part.indices)
 
         do {
             return try MeshResource.generate(from: [descriptor])

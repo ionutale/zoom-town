@@ -101,24 +101,36 @@ struct DinoValleyScene: TrackContentBuilding {
                 t: 0.1 + Float(index) * 0.13,
                 lateral: index % 2 == 0 ? 16 : -18
             )
-            for leafIndex in 0..<5 {
-                parts.append(
-                    MeshPart.frustum(
-                        bottomRadius: 0.35,
-                        topRadius: 0,
-                        height: 3.2,
-                        segments: 4,
-                        color: palette.tree
-                    )
-                    .rotated(by: simd_quatf(
-                        angle: Float(leafIndex) / 5 * 2 * .pi,
-                        axis: [0, 0, 1]
-                    ))
-                    .translated(by: [base.x, 1.6, base.z])
-                )
-            }
+            parts.append(contentsOf: Self.fernParts(at: base, color: palette.tree))
         }
         return TrackContentKit.merged("Ferns", parts)
+    }
+
+    /// One fern is six fronds that lean out from the crown and fan around the
+    /// vertical axis. Rotating a single cone through a full turn about Z
+    /// produced a flat vertical pinwheel; the fixed tilt plus Y spin gives a
+    /// radial plant that reads from every chase angle.
+    static func fernParts(
+        at base: SIMD3<Float>,
+        color: SIMD4<Float>,
+        count: Int = 6
+    ) -> [MeshPart] {
+        let fronds = max(3, count)
+        return (0..<fronds).map { index in
+            MeshPart.frustum(
+                bottomRadius: 0.35,
+                topRadius: 0,
+                height: 3.2,
+                segments: 4,
+                color: color
+            )
+            .rotated(by: simd_quatf(angle: .pi / 4, axis: [1, 0, 0]))
+            .rotated(by: simd_quatf(
+                angle: Float(index) / Float(fronds) * 2 * .pi,
+                axis: [0, 1, 0]
+            ))
+            .translated(by: [base.x, 1.4, base.z])
+        }
     }
 
     private func nests(_ track: TrackDef) -> Entity {
