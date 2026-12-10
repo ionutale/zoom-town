@@ -1,4 +1,3 @@
-import Combine
 import RealityKit
 import SwiftUI
 import UIKit
@@ -6,8 +5,7 @@ import simd
 
 /// Builds the whole spike scene: Sunny Town, the player's car, the sky, two
 /// directional lights and a chase camera. The returned entity is what the
-/// debug host adds to its `RealityView` (or `ARView` on iOS 17, where the SwiftUI
-/// reality view is unavailable in the current SDK).
+/// debug host adds to its `RealityView`.
 @MainActor
 func makeRaceScene(track: TrackDef, car: CarID) -> Entity {
     let root = Entity()
@@ -116,35 +114,9 @@ struct RenderStats: Equatable, Sendable {
 // MARK: - Debug host
 
 /// Minimal SwiftUI host for the render spike. It is the only new UI: no race
-/// HUD, menus or overlays.
+/// HUD, menus or overlays. `RealityView` is the only render host; the scene's
+/// `PerspectiveCamera` supplies the chase pose and 68° FOV on every device.
 struct RealitySceneView: View {
-    let track: TrackDef
-    let car: CarID
-
-    var body: some View {
-        Group {
-            if #available(iOS 18.0, *) {
-                RealityKitSceneHost(track: track, car: car)
-            } else {
-                ARKitSceneHost(track: track, car: car, showsStatistics: showsStatistics)
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityIdentifier("ZoomTown.DebugScene")
-    }
-
-    private var showsStatistics: Bool {
-        #if DEBUG
-        return ProcessInfo.processInfo.arguments.contains("-measure-render")
-        #else
-        return false
-        #endif
-    }
-}
-
-@available(iOS 18.0, *)
-@MainActor
-private struct RealityKitSceneHost: View {
     let track: TrackDef
     let car: CarID
 
@@ -154,84 +126,41 @@ private struct RealityKitSceneHost: View {
             content.add(root)
             #if DEBUG
             print("[Render] \(RenderStats.measure(root).summary)")
-            #endif
-        }
-    }
-}
-
-/// iOS 17 fallback. SwiftUI's `RealityView` is only available from iOS 18 in the
-/// Xcode 27 SDK, so the iPhone 15 / iOS 17.5 check uses RealityKit's non-AR
-/// `ARView`. The scene's chase camera pose is baked into the world transform.
-private struct ARKitSceneHost: UIViewRepresentable {
-    let track: TrackDef
-    let car: CarID
-    let showsStatistics: Bool
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator()
-    }
-
-    func makeUIView(context: Context) -> ARView {
-        let view = ARView(
-            frame: .zero,
-            cameraMode: .nonAR,
-            automaticallyConfigureSession: false
-        )
-        view.environment.background = .color(RenderPalette.sky.uiColor)
-        view.debugOptions = showsStatistics ? [.showStatistics] : []
-
-        let root = makeRaceScene(track: track, car: car)
-        if let camera = root.findEntity(named: "RaceCamera") {
-            let cameraTransform = camera.transform
-            camera.removeFromParent()
-            root.transform = Transform(matrix: cameraTransform.matrix.inverse)
-        }
-
-        let anchor = AnchorEntity(world: .zero)
-        anchor.addChild(root)
-        view.scene.addAnchor(anchor)
-
-        #if DEBUG
-        print("[Render] \(RenderStats.measure(root).summary)")
-        if showsStatistics {
-            context.coordinator.start(in: view)
-        }
-        #endif
-        return view
-    }
-
-    func updateUIView(_ view: ARView, context: Context) {}
-
-    @MainActor
-    final class Coordinator {
-        #if DEBUG
-        private var subscription: (any Cancellable)?
-        private var meter: FrameMeter?
-
-        func start(in view: ARView) {
-            let meter = FrameMeter()
-            self.meter = meter
-            subscription = view.scene.subscribe(to: SceneEvents.Update.self) { _ in
-                if let report = meter.tick() {
-                    print("[Render] \(report)")
+            if measuresFrames {
+                let meter = FrameMeter()
+                _ = content.subscribe(to: SceneEvents.Update.self) { _ in
+                    if let report = meter.tick() {
+                        print("[Render] \(report)")
+                    }
                 }
             }
+            #endif
         }
+        .ignoresSafeArea()
+        .accessibilityIdentifier("ZoomTown.DebugScene")
+    }
+
+    private var measuresFrames: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-measure-render")
+        #else
+        return false
         #endif
     }
 }
 
 #if DEBUG
 /// Measures the render loop rather than the display refresh: `SceneEvents.Update`
-/// fires once per rendered frame in a continuously-rendering ARView.
+/// fires once per rendered frame in a continuously-rendering `RealityView`.
 private final class FrameMeter: @unchecked Sendable {
     private let lock = NSLock()
     private var last: CFTimeInterval = 0
     private var intervals: [Double] = []
+    private var warmup = 30
     private var reported = false
     private let sampleCount = 600
 
-    /// Returns a one-line report once, after `sampleCount` frames.
+    /// Returns a one-line report once, after `sampleCount` steady-state frames.
     func tick() -> String? {
         lock.lock()
         defer { lock.unlock() }
@@ -240,6 +169,10 @@ private final class FrameMeter: @unchecked Sendable {
         defer { last = now }
         guard last > 0 else { return nil }
         guard reported == false else { return nil }
+        guard warmup == 0 else {
+            warmup -= 1
+            return nil
+        }
         intervals.append(now - last)
         guard intervals.count >= sampleCount else { return nil }
         reported = true

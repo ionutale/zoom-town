@@ -1,7 +1,7 @@
 # Zoom Town — native iOS app
 
 Native SwiftUI + RealityKit edition of Zoom Town for iPhone, portrait only,
-iOS 17.0 minimum. The web SvelteKit app is untouched and keeps using `pnpm`.
+iOS 18.0 minimum. The web SvelteKit app is untouched and keeps using `pnpm`.
 
 ## Prerequisites
 
@@ -35,12 +35,12 @@ xcodebuild test -project ZoomTown.xcodeproj -scheme ZoomTown \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
 ```
 
-Deployment-floor check (iPhone 15, iOS 17.5):
+Deployment-floor check (iPhone 16 Pro, iOS 18.5):
 
 ```sh
 cd ios
 xcodebuild test -project ZoomTown.xcodeproj -scheme ZoomTown \
-  -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5'
+  -destination 'platform=iOS Simulator,name=iPhone 16 Pro,OS=18.5'
 ```
 
 ## Build
