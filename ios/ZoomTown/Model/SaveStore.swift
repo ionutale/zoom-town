@@ -71,6 +71,16 @@ func resetProfile(_ data: SaveData, slot: Int) -> SaveData {
     return copy
 }
 
+/// Outcome of recording a finished race.
+struct RecordingResult: Equatable, Sendable {
+    /// The save after the race. Unchanged when `recorded` is false.
+    let save: SaveData
+    /// Whether a trophy was newly earned by this race.
+    let trophy: Bool
+    /// Whether the requested slot held a profile and the race was written.
+    let recorded: Bool
+}
+
 extension SaveData {
     /// Records a finished race into one profile slot.
     ///
@@ -78,18 +88,19 @@ extension SaveData {
     ///   - entitlement: The current unlock state. The trophy only counts while
     ///     the Full unlock is owned, so a free-tier three-star race leaves
     ///     `trophySeen` false for the trophy to appear after purchase.
-    ///   - slot: The profile slot that raced. Defaults to the first slot, the
-    ///     single-profile case used by the plan's interface.
-    /// - Returns: The updated save and whether a trophy was newly earned.
+    ///   - slot: The profile slot that raced. Both parameters are required:
+    ///     omitting the slot could silently overwrite another child's profile.
+    /// - Returns: The updated save, whether a trophy was newly earned, and
+    ///   whether the slot actually held a profile.
     func recordingResult(
         stars: Int,
         car: CarID,
         at date: Date,
-        entitlement: Entitlement = .free,
-        slot: Int = 0
-    ) -> (SaveData, trophy: Bool) {
+        entitlement: Entitlement,
+        slot: Int
+    ) -> RecordingResult {
         guard profiles.indices.contains(slot), var profile = profiles[slot] else {
-            return (self, false)
+            return RecordingResult(save: self, trophy: false, recorded: false)
         }
 
         let clampedStars = min(3, max(0, stars))
@@ -106,6 +117,6 @@ extension SaveData {
 
         var copy = self
         copy.profiles[slot] = profile
-        return (copy, trophy)
+        return RecordingResult(save: copy, trophy: trophy, recorded: true)
     }
 }

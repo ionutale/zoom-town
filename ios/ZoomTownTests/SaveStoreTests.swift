@@ -68,9 +68,15 @@ import Testing
         var data = SaveData.default
         data.profiles[0] = Profile(avatar: .star, bestStars: 0, selectedCar: .bear,
             selectedTrack: .sunnyTown, tutorialSeen: false, trophySeen: false, updatedAt: .now)
-        let (first, _) = data.recordingResult(stars: 3, car: .bear, at: .now)
-        let (second, _) = first.recordingResult(stars: 1, car: .bear, at: .now)
-        #expect(second.profiles[0]?.bestStars == 3)
+        let first = data.recordingResult(
+            stars: 3, car: .bear, at: .now, entitlement: .free, slot: 0
+        )
+        let second = first.save.recordingResult(
+            stars: 1, car: .bear, at: .now, entitlement: .free, slot: 0
+        )
+        #expect(first.recorded)
+        #expect(second.recorded)
+        #expect(second.save.profiles[0]?.bestStars == 3)
     }
 
     @Test func recordingResultUpdatesFlagsAndSelectionButKeepsTrack() {
@@ -83,56 +89,66 @@ import Testing
             updatedAt: .distantPast
         )
 
-        let (updated, trophy) = data.recordingResult(stars: 2, car: .fox, at: recordedAt)
+        let result = data.recordingResult(
+            stars: 2, car: .fox, at: recordedAt, entitlement: .free, slot: 0
+        )
 
-        #expect(trophy == false)
-        #expect(updated.profiles[0]?.bestStars == 2)
-        #expect(updated.profiles[0]?.selectedCar == .fox)
-        #expect(updated.profiles[0]?.selectedTrack == .parkLoop)
-        #expect(updated.profiles[0]?.tutorialSeen == true)
-        #expect(updated.profiles[0]?.trophySeen == false)
-        #expect(updated.profiles[0]?.updatedAt == recordedAt)
+        #expect(result.recorded)
+        #expect(result.trophy == false)
+        #expect(result.save.profiles[0]?.bestStars == 2)
+        #expect(result.save.profiles[0]?.selectedCar == .fox)
+        #expect(result.save.profiles[0]?.selectedTrack == .parkLoop)
+        #expect(result.save.profiles[0]?.tutorialSeen == true)
+        #expect(result.save.profiles[0]?.trophySeen == false)
+        #expect(result.save.profiles[0]?.updatedAt == recordedAt)
     }
 
     @Test func recordingClampsIncomingStarsToTheRatingRange() {
         var data = SaveData.default
         data.profiles[0] = makeProfile(stars: 2)
 
-        let (high, _) = data.recordingResult(stars: 9, car: .bear, at: .now)
-        #expect(high.profiles[0]?.bestStars == 3)
+        let high = data.recordingResult(
+            stars: 9, car: .bear, at: .now, entitlement: .free, slot: 0
+        )
+        #expect(high.save.profiles[0]?.bestStars == 3)
 
-        let (low, _) = data.recordingResult(stars: -2, car: .bear, at: .now)
-        #expect(low.profiles[0]?.bestStars == 2)
+        let low = data.recordingResult(
+            stars: -2, car: .bear, at: .now, entitlement: .free, slot: 0
+        )
+        #expect(low.save.profiles[0]?.bestStars == 2)
     }
 
     @Test func recordingTrophyUnderFullUnlockHappensOnlyOnce() {
         var data = SaveData.default
         data.profiles[0] = makeProfile(stars: 2, trophySeen: false)
 
-        let (first, firstTrophy) = data.recordingResult(
-            stars: 3, car: .bear, at: .now, entitlement: .full
+        let first = data.recordingResult(
+            stars: 3, car: .bear, at: .now, entitlement: .full, slot: 0
         )
-        #expect(firstTrophy == true)
-        #expect(first.profiles[0]?.trophySeen == true)
+        #expect(first.recorded)
+        #expect(first.trophy == true)
+        #expect(first.save.profiles[0]?.trophySeen == true)
 
-        let (second, secondTrophy) = first.recordingResult(
-            stars: 3, car: .bear, at: .now, entitlement: .full
+        let second = first.save.recordingResult(
+            stars: 3, car: .bear, at: .now, entitlement: .full, slot: 0
         )
-        #expect(secondTrophy == false)
-        #expect(second.profiles[0]?.trophySeen == true)
-        #expect(second.profiles[0]?.bestStars == 3)
+        #expect(second.recorded)
+        #expect(second.trophy == false)
+        #expect(second.save.profiles[0]?.trophySeen == true)
+        #expect(second.save.profiles[0]?.bestStars == 3)
     }
 
     @Test func recordingTrophyUnderFreeTierDoesNotConsumeIt() {
         var data = SaveData.default
         data.profiles[0] = makeProfile(stars: 2, trophySeen: false)
 
-        let (updated, trophy) = data.recordingResult(
-            stars: 3, car: .bear, at: .now, entitlement: .free
+        let result = data.recordingResult(
+            stars: 3, car: .bear, at: .now, entitlement: .free, slot: 0
         )
-        #expect(trophy == false)
-        #expect(updated.profiles[0]?.trophySeen == false)
-        #expect(updated.profiles[0]?.bestStars == 3)
+        #expect(result.recorded)
+        #expect(result.trophy == false)
+        #expect(result.save.profiles[0]?.trophySeen == false)
+        #expect(result.save.profiles[0]?.bestStars == 3)
     }
 
     @Test func recordingTargetsOneSlotAndLeavesOthersAlone() {
@@ -140,20 +156,36 @@ import Testing
         let second = makeProfile(avatar: .flower, stars: 1)
         let data = SaveData(profiles: [first, second, nil])
 
-        let (updated, _) = data.recordingResult(stars: 2, car: .bear, at: .now, slot: 1)
+        let result = data.recordingResult(
+            stars: 2, car: .bear, at: .now, entitlement: .free, slot: 1
+        )
 
-        #expect(updated.profiles[0] == first)
-        #expect(updated.profiles[1]?.bestStars == 2)
-        #expect(updated.profiles[1]?.avatar == .flower)
-        #expect(updated.profiles[2] == nil)
+        #expect(result.recorded)
+        #expect(result.save.profiles[0] == first)
+        #expect(result.save.profiles[1]?.bestStars == 2)
+        #expect(result.save.profiles[1]?.avatar == .flower)
+        #expect(result.save.profiles[2] == nil)
     }
 
-    @Test func recordingOnAnEmptySlotDoesNothing() {
-        let (updated, trophy) = SaveData.default.recordingResult(
-            stars: 3, car: .bear, at: .now, entitlement: .full
+    @Test func recordingOnAnEmptySlotReportsNoProfile() {
+        let result = SaveData.default.recordingResult(
+            stars: 3, car: .bear, at: .now, entitlement: .full, slot: 0
         )
-        #expect(updated == .default)
-        #expect(trophy == false)
+        #expect(result.recorded == false)
+        #expect(result.save == .default)
+        #expect(result.trophy == false)
+    }
+
+    @Test func recordingOnAnOutOfRangeSlotReportsNoProfile() {
+        let data = SaveData(profiles: [makeProfile(), nil, nil])
+
+        let result = data.recordingResult(
+            stars: 3, car: .bear, at: .now, entitlement: .full, slot: 5
+        )
+
+        #expect(result.recorded == false)
+        #expect(result.save == data)
+        #expect(result.trophy == false)
     }
 
     // MARK: - Profile reset and slot updates
