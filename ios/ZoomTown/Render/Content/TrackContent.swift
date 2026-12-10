@@ -27,9 +27,7 @@ enum TrackContentRegistry {
         case .candyHills:
             return CandyHillsScene()
         case .snowTown:
-            // Snow Town is Task 12. Until it exists, the fallback circuit is
-            // Sunny Town, so the content matches the track the catalog returns.
-            return SunnyTownScene()
+            return SnowTownScene()
         }
     }
 
@@ -148,6 +146,26 @@ extension TrackTheme {
                 accent: RenderPalette.pink,
                 accent2: RenderPalette.yellow,
                 water: RenderPalette.color(0x7FD6E8)
+            )
+        case .snow:
+            // Cold but still toy-bright: a white-blue sky, snow instead of
+            // grass and an icy road that stays darker than every car.
+            return TrackContentPalette(
+                sky: RenderPalette.color(0xBFE3F5),
+                ground: RenderPalette.color(0xF3F8FC),
+                ground2: RenderPalette.color(0xC7DCEB),
+                road: RenderPalette.color(0x7A8794),
+                tree: RenderPalette.color(0x2F6B52),
+                tree2: RenderPalette.color(0x4E8C68),
+                roofs: [
+                    RenderPalette.red,
+                    RenderPalette.blue,
+                    RenderPalette.wood,
+                    RenderPalette.cream
+                ],
+                accent: RenderPalette.color(0x8FD8F0),
+                accent2: RenderPalette.red,
+                water: RenderPalette.color(0xBFEFF9)
             )
         }
     }

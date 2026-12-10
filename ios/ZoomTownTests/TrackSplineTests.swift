@@ -31,24 +31,29 @@ import Testing
         #expect(beforeStart < 1)
     }
 
-    @Test func catalogHasTheFiveWebCircuitsInOrder() {
+    @Test func catalogHasTheSixCircuitsInOrder() {
         #expect(TrackCatalog.all.map(\.id) == [
-            .sunnyTown, .parkLoop, .harborDash, .dinoValley, .candyHills
+            .sunnyTown, .parkLoop, .harborDash, .dinoValley, .candyHills, .snowTown
         ])
-        #expect(TrackCatalog.all.map(\.theme) == [.sunny, .park, .harbor, .dino, .candy])
-        for id in [TrackID.sunnyTown, .parkLoop, .harborDash, .dinoValley, .candyHills] {
+        #expect(
+            TrackCatalog.all.map(\.theme)
+                == [.sunny, .park, .harbor, .dino, .candy, .snow]
+        )
+        for id in TrackID.allCases {
             #expect(TrackCatalog.def(for: id).id == id)
         }
     }
 
-    @Test func lengthsMatchTheWebCircuits() throws {
+    @Test func lengthsMatchTheCatalog() throws {
         let expected: [TrackID: Float] = [
             .sunnyTown: 455.956,
             .parkLoop: 352.648,
             .harborDash: 431.220,
             .dinoValley: 391.937,
-            .candyHills: 374.262
+            .candyHills: 374.262,
+            .snowTown: 401.586
         ]
+        #expect(expected.count == TrackID.allCases.count)
         for track in TrackCatalog.all {
             let target = try #require(expected[track.id])
             #expect(abs(track.length - target) < 0.2)

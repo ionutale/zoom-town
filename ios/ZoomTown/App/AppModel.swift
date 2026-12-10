@@ -74,18 +74,28 @@ final class AppModel {
         }
         #if DEBUG
         // The race screen can be exercised without a profile. `-race-demo-track
-        // <id>` opens any web circuit; `-race-demo` stays the Sunny Town route.
+        // <id>` opens any circuit and `-race-demo-car <id>` picks any driver,
+        // so the manual Snow Town check runs
+        // `-race-demo-track snow-town -race-demo-car polar-bear`.
+        // `-race-demo` stays the Sunny Town route with Bear.
         let arguments = ProcessInfo.processInfo.arguments
+        let demoCar = arguments
+            .firstIndex(of: "-race-demo-car")
+            .flatMap { index in
+                index + 1 < arguments.count
+                    ? CarID(demoArgument: arguments[index + 1])
+                    : nil
+            } ?? .bear
         if let index = arguments.firstIndex(of: "-race-demo-track"),
            index + 1 < arguments.count,
            let id = TrackID(demoArgument: arguments[index + 1]) {
             self.route = .race
-            raceSession.start(track: TrackCatalog.def(for: id), car: .bear)
+            raceSession.start(track: TrackCatalog.def(for: id), car: demoCar)
             return
         }
         if arguments.contains("-race-demo") {
             self.route = .race
-            raceSession.start(track: TrackCatalog.def(for: .sunnyTown), car: .bear)
+            raceSession.start(track: TrackCatalog.def(for: .sunnyTown), car: demoCar)
             return
         }
         #endif
@@ -309,6 +319,30 @@ private extension TrackID {
             self = .candyHills
         case "snowtown":
             self = .snowTown
+        default:
+            return nil
+        }
+    }
+}
+
+private extension CarID {
+    /// Accepts the raw ids (`polar-bear`) and the Swift case names
+    /// (`polarBear`) so either form works from `simctl launch`.
+    init?(demoArgument: String) {
+        let key = demoArgument
+            .lowercased()
+            .filter { $0 != "-" && $0 != "_" }
+        switch key {
+        case "bear":
+            self = .bear
+        case "bunny":
+            self = .bunny
+        case "fox":
+            self = .fox
+        case "cat":
+            self = .cat
+        case "polarbear":
+            self = .polarBear
         default:
             return nil
         }

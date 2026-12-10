@@ -126,7 +126,7 @@ struct TrackRibbon: View {
         case .cat:
             return Tokens.teal
         case .polarBear:
-            return Tokens.cream2
+            return Tokens.water
         }
     }
 }

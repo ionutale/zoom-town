@@ -17,6 +17,9 @@ enum TrackTheme: String, Sendable, CaseIterable {
     case harbor
     case dino
     case candy
+    /// The iOS-exclusive winter circuit. It has no web counterpart, so the
+    /// palette and scenery live only in the native renderer.
+    case snow
 }
 
 struct TrackDef: Sendable {
@@ -44,9 +47,9 @@ struct TrackDef: Sendable {
     }
 }
 
-/// The five web circuits, copied verbatim from `src/lib/game/track.ts`.
-/// Snow Town is added by Task 12; until then `def(for: .snowTown)` falls back
-/// to the default Sunny Town circuit.
+/// The five web circuits, copied verbatim from `src/lib/game/track.ts`, plus
+/// Snow Town, the iOS-exclusive sixth circuit. Snow Town is authored here in
+/// Swift because the web app is read-only and never ships it.
 enum TrackCatalog {
     static let all: [TrackDef] = [
         TrackDef(
@@ -162,10 +165,48 @@ enum TrackCatalog {
                 TrackControlPoint(x: -66, z: -12)
             ],
             seed: 3301
+        ),
+        // Snow Town: an iOS-only circuit around a frozen toy town. Clockwise,
+        // 401.6 m, same 8 m width and three-lap rules as every other circuit.
+        // The S-bend on the north straight and the long east sweeper make it
+        // read differently from Sunny Town's oval at every quarter.
+        TrackDef(
+            id: .snowTown,
+            theme: .snow,
+            controlPoints: [
+                TrackControlPoint(x: -72, z: 42),
+                TrackControlPoint(x: -48, z: 50),
+                TrackControlPoint(x: -22, z: 49),
+                TrackControlPoint(x: -4, z: 41),
+                TrackControlPoint(x: 13, z: 48),
+                TrackControlPoint(x: 33, z: 47),
+                TrackControlPoint(x: 53, z: 37),
+                TrackControlPoint(x: 67, z: 19),
+                TrackControlPoint(x: 69, z: 1),
+                TrackControlPoint(x: 61, z: -16),
+                TrackControlPoint(x: 47, z: -27),
+                TrackControlPoint(x: 27, z: -30),
+                TrackControlPoint(x: 13, z: -39),
+                TrackControlPoint(x: -5, z: -47),
+                TrackControlPoint(x: -25, z: -48),
+                TrackControlPoint(x: -45, z: -41),
+                TrackControlPoint(x: -59, z: -27),
+                TrackControlPoint(x: -67, z: -11),
+                TrackControlPoint(x: -71, z: 13)
+            ],
+            seed: 20_261_224
         )
     ]
 
     static func def(for id: TrackID) -> TrackDef {
-        all.first { $0.id == id } ?? all[0]
+        if let match = all.first(where: { $0.id == id }) {
+            return match
+        }
+        #if DEBUG
+        // A missing definition is a programming error, not a reason to race
+        // the wrong circuit behind the picker's back.
+        assertionFailure("No TrackDef for \(id.rawValue)")
+        #endif
+        return all[0]
     }
 }
