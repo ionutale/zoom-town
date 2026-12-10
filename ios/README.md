@@ -1,0 +1,90 @@
+# Zoom Town — native iOS app
+
+Native SwiftUI + RealityKit edition of Zoom Town for iPhone, portrait only,
+iOS 17.0 minimum. The web SvelteKit app is untouched and keeps using `pnpm`.
+
+## Prerequisites
+
+- Xcode 27.2
+- XcodeGen 2.46 (`brew install xcodegen`)
+
+Debug builds use `CODE_SIGNING_ALLOWED=NO`, so simulator work needs no
+signing. Release uses automatic signing with team `V3YLAFRD23` and bundle
+`com.aiu-media.zoomtown`.
+
+## Generate and run
+
+```sh
+cd ios
+xcodegen generate
+open ZoomTown.xcodeproj
+```
+
+Select an iPhone simulator and run. The scheme is `ZoomTown`; the Xcode
+project is generated and not committed, so run `xcodegen generate` after
+changing `project.yml` or adding files.
+
+## Test
+
+Primary simulator (iPhone 17 Pro, iOS 26.5):
+
+```sh
+cd ios
+xcodegen generate
+xcodebuild test -project ZoomTown.xcodeproj -scheme ZoomTown \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
+```
+
+Deployment-floor check (iPhone 15, iOS 17.5):
+
+```sh
+cd ios
+xcodebuild test -project ZoomTown.xcodeproj -scheme ZoomTown \
+  -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5'
+```
+
+## Build
+
+Release simulator build without signing:
+
+```sh
+cd ios
+xcodebuild -project ZoomTown.xcodeproj -scheme ZoomTown \
+  -configuration Release -destination 'generic/platform=iOS Simulator' build
+```
+
+## Archive and export
+
+Signing for App Store distribution requires Xcode signed in to the
+`V3YLAFRD23` team and the App ID configured for Game Center and iCloud.
+
+```sh
+cd ios
+xcodebuild archive -project ZoomTown.xcodeproj -scheme ZoomTown \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath build/ZoomTown.xcarchive
+
+xcodebuild -exportArchive -archivePath build/ZoomTown.xcarchive \
+  -exportOptionsPlist ExportOptions.plist -exportPath build/export
+```
+
+Outputs live under the gitignored `ios/build/`.
+
+## Layout
+
+```text
+ios/
+  project.yml        XcodeGen source of truth
+  ExportOptions.plist
+  ZoomTown/
+    App/             entry point, route, app model, root view
+    Design/          Tokens (web palette) and Theme (semantic styles)
+    Resources/       Info.plist, privacy manifest, entitlements, assets
+      Audio/         bundled clips (Task 11)
+      Fonts/         Fredoka TTF (Task 11)
+  ZoomTownTests/     Swift Testing unit tests
+  ZoomTownUITests/   XCUITest launch and flow tests
+```
+
+The audio folder and font folder are placeholders until Task 11. `UIAppFonts`
+is intentionally absent until the Fredoka TTF is committed.
