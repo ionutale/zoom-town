@@ -32,6 +32,8 @@ targets:
       - path: ZoomTown/Resources/Audio
         type: folder
         buildPhase: resources
+      - path: ZoomTown/Resources/Fonts
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aiu-media.zoomtown

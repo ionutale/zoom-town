@@ -21,6 +21,8 @@ struct GarageView: View {
                 TutorialView(
                     advanced: model.settings.advancedDriving,
                     calm: model.settings.reducedMotion,
+                    audio: model.audio,
+                    lang: model.settings.lang,
                     onDone: {
                         showTutorial = false
                         model.markTutorialSeen()
@@ -99,6 +101,7 @@ struct GarageView: View {
         let isSelected = profile.selectedCar == id
         return Button {
             guard unlocked else { return }
+            model.audio.play(.click)
             model.selectCar(id)
         } label: {
             VStack(spacing: 7) {

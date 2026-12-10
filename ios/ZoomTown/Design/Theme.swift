@@ -15,18 +15,23 @@ enum Theme {
     }
 
     enum Typography {
-        // Fredoka is registered in Task 11; system rounded keeps the toy-town
-        // voice until the bundled font lands.
+        // Fredoka ships as a variable TTF under the OFL and is registered in
+        // Info.plist. Custom fonts fall back to the system font if loading
+        // fails, so the name is safe on a fresh simulator install.
+        private static func fredoka(_ size: CGFloat, weight: Font.Weight) -> Font {
+            .custom("Fredoka", size: size).weight(weight)
+        }
+
         static func title(_ size: CGFloat) -> Font {
-            .system(size: size, weight: .heavy, design: .rounded)
+            fredoka(size, weight: .bold)
         }
 
         static func heading(_ size: CGFloat) -> Font {
-            .system(size: size, weight: .bold, design: .rounded)
+            fredoka(size, weight: .semibold)
         }
 
         static func body(_ size: CGFloat) -> Font {
-            .system(size: size, weight: .medium, design: .rounded)
+            fredoka(size, weight: .medium)
         }
     }
 

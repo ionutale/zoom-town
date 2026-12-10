@@ -10,17 +10,24 @@ import SwiftUI
 struct RaceView: View {
     let session: RaceSession
     let flow: RaceFlow?
+    let audio: AudioEngine?
 
     @State private var controls = RaceControls()
     @State private var driver = RaceSceneDriver()
     @State private var result: RaceResult?
     @State private var showTrophy = false
     @State private var showTutorial = false
+    @State private var finishAudioPlayed = false
     @Environment(\.scenePhase) private var scenePhase
 
-    init(session: RaceSession, flow: RaceFlow? = nil) {
+    init(
+        session: RaceSession,
+        flow: RaceFlow? = nil,
+        audio: AudioEngine? = nil
+    ) {
         self.session = session
         self.flow = flow
+        self.audio = audio ?? flow?.audio
     }
 
     private var track: TrackDef {
@@ -30,6 +37,7 @@ struct RaceView: View {
     private var advanced: Bool { flow?.advancedDriving ?? false }
     private var calm: Bool { flow?.reducedMotion ?? false }
     private var sound: Bool { flow?.sound ?? true }
+    private var lang: Lang { flow?.lang ?? .it }
 
     var body: some View {
         let hud = session.hud
@@ -92,6 +100,8 @@ struct RaceView: View {
                     TutorialView(
                         advanced: advanced,
                         calm: calm,
+                        audio: audio,
+                        lang: lang,
                         onDone: {
                             showTutorial = false
                             flow?.markTutorialSeen()
@@ -138,18 +148,38 @@ struct RaceView: View {
             if session.phase == .finished {
                 finalizeRace()
             }
+            startAudioForCurrentPhase()
         }
-        .onChange(of: session.phase) { _, newPhase in
-            switch newPhase {
-            case .finished:
-                finalizeRace()
-            case .countdown:
-                result = nil
-                showTrophy = false
-                showTutorial = false
-            default:
-                break
-            }
+        .onChange(of: session.phase) { oldPhase, newPhase in
+            handlePhaseChange(from: oldPhase, to: newPhase)
+        }
+        .onChange(of: session.countdown) { old, new in
+            handleCountdownChange(from: old, to: new)
+        }
+        .onChange(of: session.hud.balloons) { old, new in
+            guard new > old else { return }
+            audio?.play(.pop)
+        }
+        .onChange(of: session.railContactCount) { old, new in
+            guard new > old else { return }
+            audio?.play(.rail)
+        }
+        .onChange(of: session.bumpCount) { old, new in
+            guard new > old else { return }
+            audio?.play(.bump)
+        }
+        .onChange(of: driver.boosting) { _, boosting in
+            if boosting { audio?.play(.boost) }
+        }
+        .onChange(of: session.hud.speedKPH) { _, speed in
+            guard session.phase == .racing else { return }
+            audio?.updateEngine(
+                speedRatio: Float(speed) / (CarTuning.cruise * 3.6),
+                boosting: driver.boosting
+            )
+        }
+        .onChange(of: sound) { _, newSound in
+            audio?.setMuted(!newSound)
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase != .active {
@@ -159,7 +189,67 @@ struct RaceView: View {
         }
         .onDisappear {
             driver.stop()
+            audio?.stopMusic()
+            audio?.stopEngine()
+            audio?.stopVoice()
         }
+    }
+
+    // MARK: - Audio wiring
+
+    private func startAudioForCurrentPhase() {
+        switch session.phase {
+        case .countdown:
+            startRaceAudio()
+        case .racing:
+            audio?.startMusic()
+            audio?.startEngine()
+        default:
+            break
+        }
+    }
+
+    private func handlePhaseChange(from oldPhase: RacePhase, to newPhase: RacePhase) {
+        switch newPhase {
+        case .countdown:
+            result = nil
+            showTrophy = false
+            showTutorial = false
+            finishAudioPlayed = false
+            startRaceAudio()
+        case .racing:
+            if oldPhase == .paused {
+                audio?.startMusic()
+                audio?.startEngine()
+            } else {
+                // The countdown's last tick becomes GO.
+                audio?.countdown(final: true)
+                audio?.play(.voice(voiceID: "go", lang: lang))
+            }
+        case .paused:
+            audio?.stopMusic()
+            audio?.stopEngine()
+            audio?.stopVoice()
+        case .finished:
+            audio?.stopEngine()
+            finalizeRace()
+        case .attract:
+            break
+        }
+    }
+
+    private func startRaceAudio() {
+        guard let audio else { return }
+        audio.startMusic()
+        audio.startEngine()
+        audio.countdown(final: false)
+        audio.play(.voice(voiceID: "count_3", lang: lang))
+    }
+
+    private func handleCountdownChange(from old: Int, to new: Int) {
+        guard session.phase == .countdown, new < old, new >= 1 else { return }
+        audio?.countdown(final: false)
+        audio?.play(.voice(voiceID: "count_\(new)", lang: lang))
     }
 
     // MARK: - Finish and exits
@@ -170,17 +260,38 @@ struct RaceView: View {
         if let flow, let recorded = flow.finish() {
             result = recorded
             showTrophy = recorded.trophy
+            playFinishAudio(recorded)
             return
         }
 
         // The DEBUG demo has no profile; still show the finish card instead of
         // freezing on the road with no way forward.
-        result = RaceResult(
+        let demo = RaceResult(
             stars: StarRules.stars(forBalloons: session.collectedBalloons),
             balloons: session.collectedBalloons,
             trophy: false,
             recorded: false
         )
+        result = demo
+        playFinishAudio(demo)
+    }
+
+    /// The web plays one chime, then the trophy, new-car or star callout. The
+    /// iOS save has no new-car award yet, so the reachable lines are trophy,
+    /// three stars and great.
+    private func playFinishAudio(_ result: RaceResult) {
+        guard !finishAudioPlayed else { return }
+        finishAudioPlayed = true
+
+        audio?.play(.star)
+        if result.trophy {
+            audio?.play(.trophy)
+            audio?.play(.voice(voiceID: "trophy", lang: lang))
+        } else if result.stars == 3 {
+            audio?.play(.voice(voiceID: "three_stars", lang: lang))
+        } else {
+            audio?.play(.voice(voiceID: "great", lang: lang))
+        }
     }
 
     private func restart() {

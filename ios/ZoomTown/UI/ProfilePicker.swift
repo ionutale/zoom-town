@@ -55,6 +55,10 @@ struct ProfilePicker: View {
             ? model.save.profiles[slot]
             : nil
         return Button {
+            model.audio.play(.click)
+            model.audio.play(
+                .voice(voiceID: "pick_driver", lang: model.settings.lang)
+            )
             if profile == nil {
                 model.createProfile(avatar: avatar)
             } else {
@@ -113,6 +117,7 @@ struct ProfilePicker: View {
 
     private var settingsButton: some View {
         Button {
+            model.audio.play(.click)
             model.openSettings(returnTo: .profiles)
         } label: {
             Image(systemName: "gearshape.fill")

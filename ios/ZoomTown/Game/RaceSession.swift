@@ -67,6 +67,13 @@ final class RaceSession {
     /// The race balloon total so far.
     var collectedBalloons: Int { balloons.collected }
 
+    /// Monotonic counters for the audio and haptic layer. A view observes them
+    /// and plays one sound per change, so the simulation still knows nothing
+    /// about AVFoundation. Rail counts only new contacts, not every frame
+    /// pinned to the guardrail.
+    private(set) var railContactCount = 0
+    private(set) var bumpCount = 0
+
     private var physics = CarPhysics()
     private var rivalAI = RivalAI()
     private var balloons: BalloonField
@@ -107,6 +114,8 @@ final class RaceSession {
         countdown = 3
         input = .neutral
         hudTimer = 0
+        railContactCount = 0
+        bumpCount = 0
 
         raceDistance = 0
         lastProgress = 0
@@ -167,8 +176,12 @@ final class RaceSession {
     // MARK: - Racing
 
     private func raceStep(delta: Double, track: TrackDef) {
+        let wasOnRail = physics.state.onRail
         let carStep = physics.step(delta: delta, input: input, track: track)
         advanceRaceProgress(carStep, track: track)
+        if carStep.railContact, !wasOnRail {
+            railContactCount += 1
+        }
 
         // The rivals see the post-physics pose, matching the web loop.
         let states = rivalAI.step(delta: delta, player: physics.state, track: track)
@@ -177,6 +190,7 @@ final class RaceSession {
 
         if let bump = rivalAI.lastBump {
             applyBump(bump)
+            bumpCount += 1
         }
 
         // Balloon laps are 0-based; the race lap is 1-based. Collect after a

@@ -2,11 +2,19 @@ import SwiftUI
 
 /// Three short beats shown before a profile's first race and replayable from
 /// the pause menu. The thumb animation is the teaching; nothing depends on the
-/// child reading. Audio and voice arrive in Task 11.
+/// child reading. Each step speaks its matching local voice line.
 struct TutorialView: View {
     var advanced: Bool = false
     var calm: Bool = false
+    var audio: AudioEngine? = nil
+    var lang: Lang = .it
     let onDone: () -> Void
+
+    private let voiceIDs = [
+        "tutorial_steer",
+        "tutorial_boost",
+        "tutorial_balloons"
+    ]
 
     @State private var step = 0
     @State private var thumbForward = false
@@ -66,7 +74,10 @@ struct TutorialView: View {
                     .shadow(color: Theme.Colors.shadow, radius: 12, x: 0, y: 7)
             )
             .overlay(alignment: .topTrailing) {
-                Button(action: onDone) {
+                Button {
+                    audio?.play(.click)
+                    onDone()
+                } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 17, weight: .heavy))
                         .foregroundStyle(Tokens.ink)
@@ -87,7 +98,10 @@ struct TutorialView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tutorial.root")
-        .onAppear(perform: startThumb)
+        .onAppear {
+            startThumb()
+            speakCurrentStep()
+        }
     }
 
     @ViewBuilder
@@ -241,13 +255,20 @@ struct TutorialView: View {
     }
 
     private func next() {
+        audio?.play(.click)
         if step < 2 {
             withAnimation(Theme.Motion.pop) {
                 step += 1
             }
+            speakCurrentStep()
         } else {
             onDone()
         }
+    }
+
+    private func speakCurrentStep() {
+        guard voiceIDs.indices.contains(step) else { return }
+        audio?.play(.voice(voiceID: voiceIDs[step], lang: lang))
     }
 
     private func startThumb() {

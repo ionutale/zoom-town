@@ -30,11 +30,22 @@ final class AppModel {
     /// is exactly Sunny Town and Bear.
     let entitlement: Entitlement = .free
 
+    /// The single audio engine for the whole app. Screens route events through
+    /// it and the persisted settings are applied here, so mute and levels
+    /// survive a relaunch and the app stays playable with sound off.
+    @ObservationIgnored let audio: AudioEngine
+
     @ObservationIgnored private let store: SaveStoring
 
-    init(route: AppRoute? = nil, store: SaveStoring? = nil) {
+    init(
+        route: AppRoute? = nil,
+        store: SaveStoring? = nil,
+        audio: AudioEngine? = nil
+    ) {
         let resolvedStore = store ?? FileSaveStore()
+        let resolvedAudio = audio ?? AudioEngine()
         self.store = resolvedStore
+        self.audio = resolvedAudio
 
         #if DEBUG
         // UI tests start from the empty three-slot save. The argument is only
@@ -55,6 +66,7 @@ final class AppModel {
         }
         self.save = loaded
         self.activeSlot = nil
+        resolvedAudio.apply(settings: loaded.settings)
 
         if let route {
             self.route = route
@@ -167,12 +179,14 @@ final class AppModel {
     func updateSettings(_ change: (inout Settings) -> Void) {
         change(&save.settings)
         persist()
+        audio.apply(settings: save.settings)
     }
 
     func setSound(_ sound: Bool) {
         guard save.settings.sound != sound else { return }
         save.settings.sound = sound
         persist()
+        audio.setMuted(!sound)
     }
 
     func openSettings(returnTo: AppRoute) {
@@ -230,6 +244,8 @@ final class AppModel {
             advancedDriving: save.settings.advancedDriving,
             reducedMotion: save.settings.reducedMotion,
             sound: save.settings.sound,
+            lang: save.settings.lang,
+            audio: audio,
             finish: { [weak self] in self?.finishRace() },
             restart: { [weak self] in self?.restartRace() },
             home: { [weak self] in self?.goHome() },
@@ -263,6 +279,8 @@ struct RaceFlow {
     let advancedDriving: Bool
     let reducedMotion: Bool
     let sound: Bool
+    let lang: Lang
+    let audio: AudioEngine
     let finish: () -> RaceResult?
     let restart: () -> Void
     let home: () -> Void

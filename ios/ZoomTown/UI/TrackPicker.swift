@@ -29,6 +29,7 @@ struct TrackPicker: View {
         let isSelected = selected == id
         return Button {
             guard unlocked else { return }
+            model.audio.play(.click)
             model.selectTrack(id)
         } label: {
             VStack(spacing: 5) {
