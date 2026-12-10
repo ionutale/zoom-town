@@ -137,7 +137,9 @@ import Testing
 
         service.save(local)
         var received: [SaveData] = []
-        service.onExternalChange = { received.append($0) }
+        service.onExternalChange = { remote in
+            if let remote { received.append(remote) }
+        }
 
         // Our own write coming back must not start a merge loop.
         service.handleExternalChange(reason: NSUbiquitousKeyValueStoreServerChange)
@@ -146,6 +148,24 @@ import Testing
         kv.set(try cloud.encoded(), forKey: CloudSaveService.key)
         service.handleExternalChange(reason: NSUbiquitousKeyValueStoreServerChange)
         #expect(received == [cloud])
+    }
+
+    @Test func serviceReportsInitialSyncWithNoPayloadOnlyAfterTheDownload() throws {
+        let kv = FakeCloudKeyValueStore()
+        let service = CloudSaveService(kvStore: kv, availability: { true })
+        var callbacks = 0
+        var lastWasNil = false
+        service.onExternalChange = { remote in
+            callbacks += 1
+            lastWasNil = remote == nil
+        }
+
+        #expect(service.hasCompletedInitialSync == false)
+        service.handleExternalChange(reason: NSUbiquitousKeyValueStoreInitialSyncChange)
+
+        #expect(service.hasCompletedInitialSync == true)
+        #expect(callbacks == 1)
+        #expect(lastWasNil)
     }
 
     // MARK: - App wiring
@@ -173,6 +193,101 @@ import Testing
         #expect(cloud.loadCount == 1)
         #expect(cloud.stored?.profiles[0] == profile)
         #expect(cloud.saveCount == 1)
+    }
+
+    @Test func anEmptyLocalSaveNeverOverwritesACloudPayload() throws {
+        // A reinstall has no local save, and the shared payload may still be
+        // downloading. A nil load must not turn into a default three-empty-slot
+        // write over the children's progress.
+        let remote = Profile(
+            avatar: .flower,
+            bestStars: 3,
+            selectedCar: .fox,
+            selectedTrack: .snowTown,
+            tutorialSeen: true,
+            trophySeen: true,
+            updatedAt: Date(timeIntervalSince1970: 200)
+        )
+        let cloud = FakeCloudSave(status: .available, stored: save(remote))
+        cloud.loadReturnsNil = true
+
+        let model = makeModel(store: InMemorySaveStore(), cloud: cloud)
+        model.syncCloud()
+
+        #expect(model.save.profiles.allSatisfy { $0 == nil })
+        #expect(cloud.loadCount > 0)
+        #expect(cloud.saveCount == 0)
+        #expect(cloud.stored?.profiles[0] == remote)
+    }
+
+    @Test func aLocalSaveWaitsForTheInitialSyncBeforePublishing() throws {
+        let profile = makeProfile(stars: 2)
+        let store = InMemorySaveStore(raw: try save(profile).encoded())
+        let cloud = FakeCloudSave(status: .available, hasCompletedInitialSync: false)
+
+        let model = makeModel(store: store, cloud: cloud)
+
+        #expect(model.save.profiles[0] == profile)
+        #expect(cloud.saveCount == 0)
+
+        cloud.simulateInitialSyncWithoutPayload()
+
+        #expect(cloud.saveCount == 1)
+        #expect(cloud.stored?.profiles[0] == profile)
+    }
+
+    @Test func aFreeDeviceNeverPublishesANormalizedPaidSelection() throws {
+        let local = makeProfile(stars: 1)
+        let store = InMemorySaveStore(raw: try save(local).encoded())
+        let paid = Profile(
+            avatar: .flower,
+            bestStars: 3,
+            selectedCar: .fox,
+            selectedTrack: .snowTown,
+            tutorialSeen: false,
+            trophySeen: false,
+            updatedAt: Date(timeIntervalSince1970: 200)
+        )
+        let cloud = FakeCloudSave(status: .available, stored: save(paid))
+        let model = makeModel(store: store, cloud: cloud, entitlement: .free)
+
+        cloud.simulateExternal(save(paid))
+        model.selectProfile(slot: 0)
+        // The local view must fall back for a free device...
+        #expect(model.save.profiles[0]?.selectedCar == .bear)
+        #expect(model.save.profiles[0]?.selectedTrack == .sunnyTown)
+
+        // ...but a later local mutation must not publish that fallback.
+        model.markTutorialSeen()
+
+        #expect(cloud.stored?.profiles[0]?.selectedCar == .fox)
+        #expect(cloud.stored?.profiles[0]?.selectedTrack == .snowTown)
+        #expect(cloud.stored?.profiles[0]?.tutorialSeen == true)
+        #expect(cloud.stored?.profiles[0]?.bestStars == 3)
+    }
+
+    @Test func fullEntitlementRereadsThePaidSelectionFromTheCloud() throws {
+        let local = makeProfile(stars: 1)
+        let store = InMemorySaveStore(raw: try save(local).encoded())
+        let paid = Profile(
+            avatar: .flower,
+            bestStars: 3,
+            selectedCar: .fox,
+            selectedTrack: .snowTown,
+            tutorialSeen: false,
+            trophySeen: false,
+            updatedAt: Date(timeIntervalSince1970: 200)
+        )
+        let cloud = FakeCloudSave(status: .available, stored: save(paid))
+        let model = makeModel(store: store, cloud: cloud, entitlement: .free)
+        cloud.simulateExternal(save(paid))
+        #expect(model.save.profiles[0]?.selectedCar == .bear)
+
+        model.applyEntitlement(.full)
+
+        #expect(model.save.profiles[0]?.selectedCar == .fox)
+        #expect(model.save.profiles[0]?.selectedTrack == .snowTown)
+        #expect(cloud.stored?.profiles[0]?.selectedCar == .fox)
     }
 
     @Test func externalCloudChangeMergesIntoTheLocalSaveAndStore() throws {
@@ -324,20 +439,29 @@ final class FakeCloudKeyValueStore: CloudKeyValueStoring {
 final class FakeCloudSave: CloudSaveServicing, CloudSaveObserving {
     var status: CloudSaveStatus
     var stored: SaveData?
-    var onExternalChange: ((SaveData) -> Void)?
+    /// Simulates a store whose first download has not happened, or is still in
+    /// flight: loading returns nil even though a payload exists on the server.
+    var loadReturnsNil = false
+    var hasCompletedInitialSync = true
+    var onExternalChange: ((SaveData?) -> Void)?
     private(set) var loadCount = 0
     private(set) var saved: [SaveData] = []
 
-    init(status: CloudSaveStatus = .available, stored: SaveData? = nil) {
+    init(
+        status: CloudSaveStatus = .available,
+        stored: SaveData? = nil,
+        hasCompletedInitialSync: Bool = true
+    ) {
         self.status = status
         self.stored = stored
+        self.hasCompletedInitialSync = hasCompletedInitialSync
     }
 
     var saveCount: Int { saved.count }
 
     func load() -> SaveData? {
         loadCount += 1
-        return stored
+        return loadReturnsNil ? nil : stored
     }
 
     func save(_ data: SaveData) {
@@ -348,5 +472,12 @@ final class FakeCloudSave: CloudSaveServicing, CloudSaveObserving {
     func simulateExternal(_ data: SaveData) {
         stored = data
         onExternalChange?(data)
+    }
+
+    /// The key-value store finished its first download with no payload.
+    func simulateInitialSyncWithoutPayload() {
+        stored = nil
+        hasCompletedInitialSync = true
+        onExternalChange?(nil)
     }
 }

@@ -70,6 +70,16 @@ final class AppModel {
     /// truth and the game never waits for the cloud.
     @ObservationIgnored let cloud: CloudSaveServicing
 
+    /// The last merged, un-normalized save. Entitlement fallbacks never reach
+    /// this copy, so a free device cannot publish `.bear`/`.sunnyTown` over a
+    /// paid selection owned by another device.
+    private var cloudMirror: SaveData?
+
+    /// The local save as it was at the previous write. Comparing it with the
+    /// current save tells a user selection change apart from an entitlement
+    /// fallback, which must not travel to iCloud.
+    private var lastPersistedLocal: SaveData = .default
+
     @ObservationIgnored private let store: SaveStoring
     @ObservationIgnored private let storeService: StoreServicing
 
@@ -115,6 +125,7 @@ final class AppModel {
             }
         }
         self.save = loaded
+        self.lastPersistedLocal = loaded
         self.activeSlot = nil
         resolvedAudio.apply(settings: loaded.settings)
 
@@ -161,7 +172,7 @@ final class AppModel {
         // the local save; when there is no account it does nothing.
         if let observingCloud = resolvedCloud as? CloudSaveObserving {
             observingCloud.onExternalChange = { [weak self] remote in
-                self?.mergeCloud(remote)
+                self?.cloudDidChange(remote)
             }
         }
         syncCloud()
@@ -505,16 +516,19 @@ final class AppModel {
         }
         if changed {
             save = updated
-            persist()
+            // Entitlement normalization is not a user selection: write the
+            // local fallback but leave the cloud mirror alone.
+            store.save(save)
+            lastPersistedLocal = save
         }
 
         if next == .full {
             surfacePendingTrophyIfNeeded()
         }
 
-        // A purchase can change what this device can select, so publish the
-        // current save once the entitlement settles.
-        pushCloud()
+        // Re-merge after the tier settles so a paid selection from another
+        // device comes back before anything is published.
+        syncCloud()
     }
 
     /// A free-tier child can reach three stars before buying. The trophy is
@@ -549,15 +563,30 @@ final class AppModel {
     /// and on every foreground; also after another device writes the shared
     /// payload. When the cloud is unavailable the local save is untouched.
     func syncCloud() {
-        cloudStatus = (cloud as? CloudSaveObserving)?.status ?? .off
+        refreshCloudStatus()
         guard cloudStatus == .available else { return }
 
         guard let remote = cloud.load() else {
-            // First run on any device: publish the local save.
-            cloud.save(save)
+            // A nil payload only means "publish" after the store has finished
+            // its first download. Otherwise this is a reinstall whose cloud
+            // profiles are still arriving.
+            publishCloudIfSafe()
             return
         }
         mergeCloud(remote)
+    }
+
+    /// The key-value store reported another device's write, or its first
+    /// download finishing with no payload at all.
+    private func cloudDidChange(_ remote: SaveData?) {
+        refreshCloudStatus()
+        guard cloudStatus == .available else { return }
+
+        if let remote {
+            mergeCloud(remote)
+        } else {
+            publishCloudIfSafe()
+        }
     }
 
     /// Merges a cloud payload, slot by slot, and converges the two sides.
@@ -566,13 +595,15 @@ final class AppModel {
     /// the merge learned progress the payload did not have; that guard is what
     /// keeps our own external-change echo from starting a feedback loop.
     private func mergeCloud(_ remote: SaveData) {
-        cloudStatus = (cloud as? CloudSaveObserving)?.status ?? .off
+        refreshCloudStatus()
         guard cloudStatus == .available else { return }
 
         let merged = merge(local: save, cloud: remote)
+        // Keep the un-normalized merge. This is the only representation that
+        // may be published, so a paid selection survives an entitlement
+        // fallback on this device.
+        cloudMirror = merged
 
-        // The entitlement is per device, so a paid selection merged from
-        // another device still falls back to Bear and Sunny Town here.
         var normalized = merged
         for index in normalized.profiles.indices {
             if let profile = normalized.profiles[index] {
@@ -584,18 +615,88 @@ final class AppModel {
             save = normalized
             store.save(save)
         }
+        lastPersistedLocal = save
 
-        if merged != remote {
+        if merged != remote, hasProfiles(merged) {
             cloud.save(merged)
         }
     }
 
-    /// Writes the local save to iCloud after a local change. A missing account
-    /// or a failed write never blocks the game.
-    private func pushCloud() {
+    /// Publishes the local save when there is no cloud payload and the store
+    /// has finished its first download. An empty local save is never published:
+    /// on a reinstall it would erase the profiles still downloading.
+    private func publishCloudIfSafe() {
+        guard cloudStatus == .available, cloudIsReady else { return }
+
+        let payload = cloudMirror ?? save
+        guard hasProfiles(payload) else { return }
+
+        cloudMirror = payload
+        cloud.save(payload)
+    }
+
+    /// Folds the local save into the published mirror after a local mutation.
+    ///
+    /// Stars and flags merge, but a car or track is copied only when the user
+    /// actually changed it. An entitlement fallback (.bear/.sunnyTown) is a
+    /// display choice, not a selection, and must not replace the paid selection
+    /// another device owns.
+    private func updateCloudMirror() {
+        defer { lastPersistedLocal = save }
+
+        var payload = cloudMirror ?? SaveData(version: save.version, settings: save.settings)
+        payload.version = max(payload.version, save.version)
+        payload.settings = save.settings
+        while payload.profiles.count < 3 {
+            payload.profiles.append(nil)
+        }
+
+        let previousSlots = lastPersistedLocal.profiles
+
+        for index in 0..<3 {
+            let current = save.profiles.indices.contains(index) ? save.profiles[index] : nil
+            let previous = previousSlots.indices.contains(index) ? previousSlots[index] : nil
+
+            switch (previous, current) {
+            case (_, nil):
+                payload.profiles[index] = nil
+            case let (nil, current?):
+                payload.profiles[index] = current
+            case let (previous?, current?):
+                guard var mirror = payload.profiles[index] else {
+                    payload.profiles[index] = current
+                    continue
+                }
+                mirror.avatar = current.avatar
+                mirror.bestStars = max(mirror.bestStars, current.bestStars)
+                mirror.tutorialSeen = mirror.tutorialSeen || current.tutorialSeen
+                mirror.trophySeen = mirror.trophySeen || current.trophySeen
+                if previous.selectedCar != current.selectedCar {
+                    mirror.selectedCar = current.selectedCar
+                }
+                if previous.selectedTrack != current.selectedTrack {
+                    mirror.selectedTrack = current.selectedTrack
+                }
+                mirror.updatedAt = max(mirror.updatedAt, current.updatedAt)
+                payload.profiles[index] = mirror
+            }
+        }
+
+        cloudMirror = payload
+    }
+
+    private func refreshCloudStatus() {
         cloudStatus = (cloud as? CloudSaveObserving)?.status ?? .off
-        guard cloudStatus == .available else { return }
-        cloud.save(save)
+    }
+
+    /// Protocol-only doubles have no initial-sync signal and are treated as
+    /// ready; the real service reports its first download explicitly.
+    private var cloudIsReady: Bool {
+        (cloud as? CloudSaveObserving)?.hasCompletedInitialSync ?? true
+    }
+
+    private func hasProfiles(_ data: SaveData) -> Bool {
+        data.profiles.contains { $0 != nil }
     }
 
     // MARK: - Persistence
@@ -613,7 +714,12 @@ final class AppModel {
 
     private func persist() {
         store.save(save)
-        pushCloud()
+        updateCloudMirror()
+
+        refreshCloudStatus()
+        guard cloudStatus == .available, cloudIsReady else { return }
+        guard let payload = cloudMirror, hasProfiles(payload) else { return }
+        cloud.save(payload)
     }
 }
 

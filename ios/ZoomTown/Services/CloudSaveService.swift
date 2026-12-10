@@ -26,13 +26,16 @@ protocol CloudSaveServicing: AnyObject {
 
 /// The extra signals the app needs to show a status row and to merge another
 /// device's write. Kept separate so a test double can implement only the two
-/// methods it needs.
+/// store methods it needs.
 @MainActor
 protocol CloudSaveObserving: AnyObject {
     var status: CloudSaveStatus { get }
-    /// Called when another device changes the shared payload. Nil until the
-    /// app wires it.
-    var onExternalChange: ((SaveData) -> Void)? { get set }
+    /// True once the key-value store has completed its first download. Before
+    /// that, a nil payload means "not downloaded yet", not "no save anywhere".
+    var hasCompletedInitialSync: Bool { get }
+    /// Called when another device changes the shared payload. A nil save means
+    /// the first download finished with no payload at all.
+    var onExternalChange: ((SaveData?) -> Void)? { get set }
 }
 
 /// The key-value store calls behind `CloudSaveService`. Tests inject a
@@ -60,7 +63,13 @@ final class CloudSaveService: CloudSaveServicing, CloudSaveObserving {
     private var lastSaved: SaveData?
     private var observerToken: NotificationToken?
 
-    var onExternalChange: ((SaveData) -> Void)?
+    /// False until the store has produced a payload or reported its first
+    /// download. While false, AppModel refuses to publish a local save: on a
+    /// reinstall that local save is empty and the cloud payload may still be
+    /// downloading.
+    private(set) var hasCompletedInitialSync: Bool
+
+    var onExternalChange: ((SaveData?) -> Void)?
 
     var status: CloudSaveStatus {
         guard availability() else { return .off }
@@ -74,8 +83,11 @@ final class CloudSaveService: CloudSaveServicing, CloudSaveObserving {
             FileManager.default.ubiquityIdentityToken != nil
         }
     ) {
-        store = kvStore ?? NSUbiquitousKeyValueStore.default
+        let resolvedStore = kvStore ?? NSUbiquitousKeyValueStore.default
+        store = resolvedStore
         self.availability = availability
+        // A cached payload is already in hand even before the server answers.
+        hasCompletedInitialSync = resolvedStore.data(forKey: Self.key) != nil
 
         let token = notificationCenter.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
@@ -94,6 +106,7 @@ final class CloudSaveService: CloudSaveServicing, CloudSaveObserving {
 
     func load() -> SaveData? {
         guard let raw = store.data(forKey: Self.key) else { return nil }
+        hasCompletedInitialSync = true
         return try? SaveData.decode(from: raw)
     }
 
@@ -126,9 +139,25 @@ final class CloudSaveService: CloudSaveServicing, CloudSaveObserving {
             isBlocked = true
         } else {
             isBlocked = false
+            if reason == NSUbiquitousKeyValueStoreAccountChange {
+                // A different account starts downloading from scratch.
+                hasCompletedInitialSync = false
+            } else if reason != nil {
+                hasCompletedInitialSync = true
+            }
         }
 
-        guard status == .available, let remote = load() else { return }
+        guard status == .available else { return }
+
+        guard let remote = load() else {
+            // The first download can finish with nothing in it. Only then is it
+            // safe for the app to publish a local save of its own.
+            if hasCompletedInitialSync {
+                onExternalChange?(nil)
+            }
+            return
+        }
+
         guard remote != lastSaved else { return }
         onExternalChange?(remote)
     }
