@@ -44,10 +44,23 @@ final class AppModel {
     /// A free-tier three-star trophy waiting to be shown once after purchase.
     var pendingTrophy = false
 
+    /// The standard Game Center dashboard, opened from Settings. It is Apple's
+    /// own screen; the app has no leaderboard or achievement UI of its own.
+    var showGameCenter = false
+
+    /// The last resolved Game Center sign-in state. Authentication is silent
+    /// and optional, so this starts false and updates after a launch or a
+    /// Settings attempt without ever blocking play.
+    private(set) var gameCenterAuthenticated: Bool
+
     /// The single audio engine for the whole app. Screens route events through
     /// it and the persisted settings are applied here, so mute and levels
     /// survive a relaunch and the app stays playable with sound off.
     @ObservationIgnored let audio: AudioEngine
+
+    /// Achievements and the best-stars leaderboard. Optional: a signed-out
+    /// child plays exactly the same game.
+    @ObservationIgnored let gameCenter: GameCenterServicing
 
     @ObservationIgnored private let store: SaveStoring
     @ObservationIgnored private let storeService: StoreServicing
@@ -56,16 +69,20 @@ final class AppModel {
         route: AppRoute? = nil,
         store: SaveStoring? = nil,
         storeService: StoreServicing? = nil,
-        audio: AudioEngine? = nil
+        audio: AudioEngine? = nil,
+        gameCenter: GameCenterServicing? = nil
     ) {
         let resolvedStore = store ?? FileSaveStore()
         let resolvedStoreService = storeService ?? StoreService()
         let resolvedAudio = audio ?? AudioEngine()
+        let resolvedGameCenter = gameCenter ?? GameCenterService()
         let initialEntitlement = resolvedStoreService.entitlement
         self.store = resolvedStore
         self.storeService = resolvedStoreService
         self.entitlement = initialEntitlement
         self.audio = resolvedAudio
+        self.gameCenter = resolvedGameCenter
+        self.gameCenterAuthenticated = resolvedGameCenter.isAuthenticated
 
         #if DEBUG
         // UI tests start from the empty three-slot save. The argument is only
@@ -290,6 +307,11 @@ final class AppModel {
     @discardableResult
     func finishRace() -> RaceResult? {
         guard let slot = activeSlot else { return nil }
+        // A profile with no best stars has never finished a race: every result
+        // awards at least one star. Read it before recording so the first-race
+        // badge is not lost.
+        let isFirstRace = activeProfile?.bestStars == 0
+
         let (result, updated) = raceSession.finish(
             save: save,
             slot: slot,
@@ -297,7 +319,44 @@ final class AppModel {
         )
         save = updated
         store.save(updated)
+
+        if result.recorded {
+            reportGameCenter(result, isFirstRace: isFirstRace)
+        }
         return result
+    }
+
+    /// Reports the race's badges and the profile's best stars. Failures only
+    /// queue; they never alter the save or the results screen.
+    private func reportGameCenter(_ result: RaceResult, isFirstRace: Bool) {
+        guard let track = raceSession.track?.id else { return }
+        let events = RaceEvents(
+            balloons: result.balloons,
+            track: track,
+            car: raceSession.carID,
+            stars: result.stars,
+            trophy: result.trophy,
+            isFirstRace: isFirstRace
+        )
+        for achievement in events.achievements {
+            gameCenter.report(achievement)
+        }
+        if let profile = activeProfile {
+            gameCenter.submit(bestStars: profile.bestStars)
+        }
+    }
+
+    // MARK: - Game Center
+
+    /// Silent authentication, queue flush and the active profile's best-stars
+    /// submission. RootView calls it at launch and Settings calls it before
+    /// opening Apple's dashboard. The game is already playable; nothing waits.
+    func startGameCenter() async {
+        await gameCenter.authenticate()
+        gameCenterAuthenticated = gameCenter.isAuthenticated
+        if gameCenterAuthenticated, let profile = activeProfile {
+            gameCenter.submit(bestStars: profile.bestStars)
+        }
     }
 
     func goHome() {

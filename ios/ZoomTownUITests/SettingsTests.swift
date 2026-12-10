@@ -31,6 +31,21 @@ final class SettingsTests: XCTestCase {
         XCTAssertNotEqual(app.sliders["settings.music"].value as? String, "100%")
     }
 
+    /// Settings always offers Game Center, signed in or not. The row is the
+    /// only entry point: Apple's standard dashboard handles the rest.
+    func testSettingsShowsTheGameCenterRow() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-reset-save"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["settings.open"].waitForExistence(timeout: 10))
+        app.buttons["settings.open"].tap()
+
+        let row = app.buttons["settings.gameCenter"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertFalse((row.value as? String ?? "").isEmpty)
+    }
+
     /// Reset needs a deliberate three-second hold. A shorter press is ignored;
     /// the completed hold clears only that profile and it stays cleared.
     func testResetNeedsThreeSecondHold() {

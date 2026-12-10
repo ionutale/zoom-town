@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Device settings plus per-profile reset. Every change is written through the
 /// model, so it survives a relaunch. The Full game card opens the parent-facing
-/// store sheet; Game Center and iCloud rows arrive in Tasks 14 and 15.
+/// store sheet; the Game Center row opens Apple's standard dashboard. The iCloud
+/// row arrives in Task 15.
 struct SettingsView: View {
     let model: AppModel
 
@@ -26,6 +27,7 @@ struct SettingsView: View {
                         advancedRow
                         fullGameRow
                         restoreRow
+                        gameCenterRow
                         if let message = model.storeMessage {
                             Text(message)
                                 .font(Theme.Typography.body(15))
@@ -43,6 +45,17 @@ struct SettingsView: View {
         }
         .task {
             await model.loadFullGameProduct()
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { model.showGameCenter },
+                set: { model.showGameCenter = $0 }
+            ),
+            onDismiss: {
+                Task { await model.startGameCenter() }
+            }
+        ) {
+            GameCenterView()
         }
     }
 
@@ -241,6 +254,55 @@ struct SettingsView: View {
         .disabled(model.storeBusy)
         .accessibilityIdentifier("settings.restore")
         .accessibilityLabel("Restore Purchases")
+    }
+
+    private var gameCenterRow: some View {
+        Button {
+            model.audio.play(.click)
+            if model.gameCenterAuthenticated {
+                model.showGameCenter = true
+            } else {
+                Task {
+                    await model.startGameCenter()
+                    model.showGameCenter = true
+                }
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "gamecontroller.fill")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(Tokens.blue)
+                    .frame(width: 38, height: 38)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Game Center")
+                        .font(Theme.Typography.heading(18))
+                        .foregroundStyle(Tokens.ink)
+                    Text(model.gameCenterAuthenticated ? "Signed in" : "Optional")
+                        .font(Theme.Typography.body(13))
+                        .foregroundStyle(Tokens.inkSoft)
+                }
+
+                Spacer()
+
+                Text(model.gameCenterAuthenticated ? "Open" : "Sign in")
+                    .font(Theme.Typography.heading(14))
+                    .foregroundStyle(Tokens.blue)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Tokens.ink.opacity(0.08)))
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 68)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Tokens.cream.opacity(0.78))
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings.gameCenter")
+        .accessibilityLabel("Game Center")
+        .accessibilityValue(model.gameCenterAuthenticated ? "Signed in" : "Signed out")
     }
 
     @ViewBuilder

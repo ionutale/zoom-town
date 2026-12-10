@@ -45,6 +45,11 @@ struct RootView: View {
         .task {
             await model.audio.preload()
         }
+        // Game Center is optional: authenticate silently, flush any queued
+        // badges and submit the active profile's best stars. Play never waits.
+        .task {
+            await model.startGameCenter()
+        }
         // A refund or a Family Sharing purchase can settle while the app is in
         // the background. Re-read StoreKit on return instead of waiting for a
         // relaunch.
