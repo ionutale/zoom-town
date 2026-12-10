@@ -1,6 +1,6 @@
 # Zoom Town
 
-Zoom Town is a portrait-first 3D toy-town racing game for children aged 5–7. The car drives itself; the child steers, collects balloons, and boosts. Nobody loses, and progress stays on the device.
+Zoom Town is a portrait-first 3D toy-town racing game for children aged 5–7. The car drives itself; the child steers, collects balloons, and boosts. Nobody loses, and progress is local-first, optionally synced through iCloud in the iOS app.
 
 ## Language
 
@@ -15,11 +15,11 @@ The shape a child picks to identify their profile: star, flower, or moon.
 _Avoid_: character, driver, face
 
 **Driver**:
-The animal character that belongs to a car: Bear, Bunny, Fox, or Cat.
+The animal character that belongs to a car: Bear, Bunny, Fox, or Cat, plus the iOS-exclusive Polar Bear.
 _Avoid_: avatar, character, racer
 
 **Car**:
-A cosmetic vehicle paired with one driver. Cars differ only in shape, colour, and personality sound; they never differ in speed or handling.
+A cosmetic vehicle paired with one driver: Bear, Bunny, Fox, Cat, or the iOS-exclusive Polar Bear. Cars differ only in shape, colour, and personality sound; they never differ in speed or handling.
 _Avoid_: vehicle, kart, auto
 
 **Garage**:
@@ -37,7 +37,7 @@ One complete pass around the circuit. A race is three laps.
 _Avoid_: round, circuit, loop
 
 **Track**:
-One of five selectable toy circuits, including its road, theme, landmarks, and soft guardrails.
+One of the game's toy circuits, including its road, theme, landmarks, and soft guardrails. The web game has five; the iOS app adds Snow Town.
 _Avoid_: map, level, course
 
 **Guardrail**:
@@ -103,3 +103,37 @@ _Avoid_: volume slider, mixer, EQ
 **HUD**:
 The always-on race display: the vertical track ribbon, balloon count, lap pips, boost meter, speedometer, and pause button.
 _Avoid_: UI, overlay, interface
+
+## iOS app
+
+**iOS app**:
+The native iPhone edition of Zoom Town, portrait and for ages 5–7. It is playable offline and uses Game Center and iCloud only when available.
+_Avoid_: port, wrapper, mobile app
+
+**Free tier**:
+The content available without purchase in the iOS app: Sunny Town and Bear.
+_Avoid_: demo, trial, lite
+
+**Full unlock**:
+The one-time purchase that opens every track and every car, including Snow Town and the polar bear snowplow.
+_Avoid_: subscription, premium, IAP
+
+**Car unlock**:
+A car earned by stars within a profile, as opposed to the one-time Full unlock. The iOS app disables car unlocks; the Full unlock opens the garage.
+_Avoid_: purchase, paid car
+
+**Snow Town**:
+The iOS-exclusive sixth track, a snowy toy town.
+_Avoid_: winter level, snow map
+
+**Polar Bear**:
+The iOS-exclusive driver of the snowplow car.
+_Avoid_: bear (the original driver), yeti
+
+**Cloud save**:
+Progress — stars, tutorial and trophy state, selected car and track — synced through iCloud across the child's devices. Device settings stay local.
+_Avoid_: account, cloud profile
+
+**Online race**:
+A live race with Game Center friends, joined by invitation. It is not part of the 1.0 iOS app.
+_Avoid_: multiplayer (generic), match
