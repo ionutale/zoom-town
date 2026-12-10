@@ -7,3 +7,9 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# SDD scratch workspace
+/.superpowers/
+
+# Xcode-generated asset metadata
+/ios/ZoomTown/Resources/Assets.xcassets/

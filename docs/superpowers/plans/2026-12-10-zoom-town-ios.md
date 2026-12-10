@@ -281,7 +281,8 @@ git commit -m "feat(ios): add core model rules"
 - Produces: `protocol SaveStoring { func load() -> SaveData; func save(_ data: SaveData) }`
 - Produces: `final class FileSaveStore: SaveStoring` writing `Application Support/ZoomTown/save.v1.json` atomically
 - Produces: a test fake `InMemorySaveStore(raw: Data)` implementing `SaveStoring`
-- Produces: `SaveData.withProfile(_:at:)`, `SaveData.recordingResult(stars:car:at:) -> (SaveData, trophy: Bool)`
+- Produces: `SaveData.withProfile(_:at:)`, `SaveData.recordingResult(stars:car:at:entitlement:slot:) -> RecordingResult`
+- Produces: `struct RecordingResult { let save: SaveData; let trophy: Bool; let recorded: Bool }`
 - Produces: `func normalize(_ profile: Profile, entitlement: Entitlement) -> Profile`
 - Produces: `func resetProfile(_ data: SaveData, slot: Int) -> SaveData`
 
@@ -305,9 +306,12 @@ git commit -m "feat(ios): add core model rules"
     var data = SaveData.default
     data.profiles[0] = Profile(avatar: .star, bestStars: 0, selectedCar: .bear,
         selectedTrack: .sunnyTown, tutorialSeen: false, trophySeen: false, updatedAt: .now)
-    let (first, _) = data.recordingResult(stars: 3, car: .bear, at: .now)
-    let (second, _) = first.recordingResult(stars: 1, car: .bear, at: .now)
-    #expect(second.profiles[0]?.bestStars == 3)
+    let first = data.recordingResult(stars: 3, car: .bear, at: .now,
+        entitlement: .free, slot: 0)
+    let second = first.save.recordingResult(stars: 1, car: .bear, at: .now,
+        entitlement: .free, slot: 0)
+    #expect(second.save.profiles[0]?.bestStars == 3)
+    #expect(first.recorded && second.recorded)
 }
 
 @Test func resetOnlyClearsOneSlot() { /* set two slots, reset 0, slot 1 survives */ }
@@ -322,7 +326,7 @@ Expected: FAIL.
 
 - [ ] **Step 3: Implement the store and validation**
 
-Validate every field on decode: avatar fallback `star`, stars clamp 0...3, selected car fallback `bear`, selected track fallback `sunnyTown`, volumes clamp 0...1, sound missing means true, language missing means `it`. A newer version keeps every known field; it never wipes. `recordingResult` uses `max(bestStars, stars)`, sets `tutorialSeen = true`, sets `trophySeen` only when `trophyEarned` is true, and updates `updatedAt`.
+Validate every field on decode: avatar fallback `star`, stars clamp 0...3, selected car fallback `bear`, selected track fallback `sunnyTown`, volumes clamp 0...1, sound missing means true, language missing means `it`. A newer version keeps every known field; it never wipes. `recordingResult(stars:car:at:entitlement:slot:)` requires both slot and entitlement, uses `max(bestStars, stars)`, sets `tutorialSeen = true`, sets `trophySeen` only when `trophyEarned` is true, and updates `updatedAt`. It returns `RecordingResult`; `recorded == false` and the save unchanged when the slot has no profile.
 
 - [ ] **Step 4: Run to verify pass, then commit**
 
@@ -504,8 +508,8 @@ git commit -m "feat(ios): port rivals and balloons"
 
 - Produces: `enum RacePhase { case attract, countdown, racing, paused, finished }`
 - Produces: `struct HUDState { var balloons: Int; var lap: Int; var boostCharges: Int; var speedKPH: Int; var autopilot: Bool; var rivals: [RivalDot]; var playerProgress: Float }`
-- Produces: `@MainActor @Observable final class RaceSession { var phase: RacePhase; var hud: HUDState; func start(track: TrackDef, car: CarID); func step(delta: Double); func pause(); func resume(); func finish() -> RaceResult }`
-- Produces: `struct RaceResult { let stars: Int; let balloons: Int; let trophy: Bool }`
+- Produces: `@MainActor @Observable final class RaceSession { var phase: RacePhase; var hud: HUDState; func start(track: TrackDef, car: CarID); func step(delta: Double); func pause(); func resume(); func finish(slot: Int, entitlement: Entitlement) -> RaceResult }`
+- Produces: `struct RaceResult { let stars: Int; let balloons: Int; let trophy: Bool; let recorded: Bool }`
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -522,7 +526,7 @@ Run focused tests; expected FAIL.
 
 - [ ] **Step 3: Implement the session**
 
-The phase machine starts at `attract`, countdown is 3-2-1-GO, racing runs until lap 3 crossing, paused freezes, finished emits one result. HUD publishes at about 20 Hz. `finish` computes stars from balloons, records the result into `SaveData`, and emits trophy only if `trophyEarned` is true and `trophySeen` was false. No result ever lowers `bestStars`.
+The phase machine starts at `attract`, countdown is 3-2-1-GO, racing runs until lap 3 crossing, paused freezes, finished emits one result. HUD publishes at about 20 Hz. `finish(slot:entitlement:)` computes stars from balloons, calls `recordingResult(stars:car:at:entitlement:slot:)`, exposes its `.trophy` and `.recorded` in `RaceResult`, and never lowers `bestStars`.
 
 - [ ] **Step 4: Run to verify pass, then commit**
 
