@@ -1,0 +1,302 @@
+import Foundation
+import Testing
+@testable import ZoomTown
+
+@Suite struct CarPhysicsTests {
+    private let step = 1.0 / 60.0
+    private let track = TrackCatalog.def(for: .sunnyTown)
+
+    @Test func carAcceleratesToCruise() {
+        var car = CarPhysics()
+        for _ in 0..<120 { _ = car.step(delta: 1.0 / 60.0, input: .neutral, track: track) }
+        #expect(car.state.speed > 10.5 && car.state.speed <= 11.6)
+    }
+
+    @Test func carMakesProgressAlongTheTrack() {
+        var car = CarPhysics()
+        for _ in 0..<120 { _ = car.step(delta: step, input: .neutral, track: track) }
+        #expect(car.state.progress > 0.01)
+        #expect(car.state.progress < 0.1)
+    }
+
+    @Test func boostLastsTwoSecondsAndReturnsToCruise() {
+        var car = CarPhysics()
+        _ = car.step(delta: step, input: .neutral, track: track)
+        car.state.speed = CarTuning.cruise
+        car.state.boostCharges = 1
+
+        let started = car.step(delta: step, input: CarInput(boost: true), track: track)
+        #expect(started.state.boostCharges == 0)
+        #expect(started.state.boostRemaining > 1.9)
+
+        // 120 steps of 1/60 s is exactly the two-second boost.
+        for _ in 0..<119 { _ = car.step(delta: step, input: .neutral, track: track) }
+        #expect(car.state.boostRemaining < 0.001)
+        #expect(car.state.speed > CarTuning.cruise * CarTuning.boostMultiplier - 0.1)
+
+        // The boost target is gone, so the car brakes back to the assisted cruise.
+        for _ in 0..<30 { _ = car.step(delta: step, input: .neutral, track: track) }
+        #expect(abs(car.state.speed - CarTuning.cruise) < 0.01)
+    }
+
+    @Test func railClampKeepsLateralInsideHalfWidth() {
+        var car = CarPhysics()
+        for _ in 0..<60 { _ = car.step(delta: step, input: .neutral, track: track) }
+
+        var touchedRail = false
+        for _ in 0..<180 {
+            let result = car.step(delta: step, input: CarInput(steer: 1), track: track)
+            touchedRail = touchedRail || result.railContact
+            #expect(abs(car.state.lateral) <= track.width / 2 + 0.001)
+        }
+
+        #expect(touchedRail)
+        #expect(car.state.speed <= CarTuning.cruise * 0.9 + 0.2)
+    }
+
+    @Test func guardrailCutsTargetSpeedByTenPercent() {
+        let clean = CarTuning.targetSpeed(
+            advanced: false,
+            straightTime: 0,
+            boosting: false,
+            railContact: false
+        )
+        let rail = CarTuning.targetSpeed(
+            advanced: false,
+            straightTime: 0,
+            boosting: false,
+            railContact: true
+        )
+        #expect(abs(rail - clean * 0.9) < 0.0001)
+    }
+
+    @Test func autopilotEngagesAfterFiveIdleSecondsAndReleasesOnInput() {
+        var car = CarPhysics()
+        for _ in 0..<288 { _ = car.step(delta: step, input: .neutral, track: track) }
+        #expect(!car.state.autopilot)
+
+        for _ in 0..<24 { _ = car.step(delta: step, input: .neutral, track: track) }
+        #expect(car.state.autopilot)
+
+        _ = car.step(delta: step, input: CarInput(steer: 0.6), track: track)
+        #expect(!car.state.autopilot)
+
+        // Autopilot pulls a car that wandered to the side back to the middle.
+        var centred = CarPhysics()
+        _ = centred.step(delta: step, input: .neutral, track: track)
+        centred.state.lateral = 3
+        let startProgress = centred.state.progress
+        for _ in 0..<311 { _ = centred.step(delta: step, input: .neutral, track: track) }
+        #expect(centred.state.autopilot)
+        for _ in 0..<180 { _ = centred.step(delta: step, input: .neutral, track: track) }
+        #expect(abs(centred.state.lateral) < 1)
+        #expect(centred.state.progress > startProgress)
+    }
+
+    @Test func advancedHasNoAutopilotAndHonoursDeadZone() {
+        // Advanced driving never hands control to the autopilot.
+        var car = CarPhysics()
+        for _ in 0..<360 {
+            _ = car.step(
+                delta: step,
+                input: CarInput(steer: 0, boost: false, advancedDrag: 0),
+                track: track
+            )
+        }
+        #expect(!car.state.autopilot)
+        #expect(car.state.speed > 14.3)
+
+        // A drag inside the 6 px dead zone (6 / 64) must not turn the car. A
+        // control car with zero drag isolates any track-follow drift.
+        var deadCar = CarPhysics()
+        var controlCar = CarPhysics()
+        let advancedNeutral = CarInput(steer: 0, boost: false, advancedDrag: 0)
+        _ = deadCar.step(delta: step, input: advancedNeutral, track: track)
+        deadCar.state.speed = 10
+        _ = controlCar.step(delta: step, input: advancedNeutral, track: track)
+        controlCar.state.speed = 10
+        for _ in 0..<30 {
+            _ = deadCar.step(
+                delta: step,
+                input: CarInput(steer: 0, boost: false, advancedDrag: 0.05),
+                track: track
+            )
+            _ = controlCar.step(
+                delta: step,
+                input: CarInput(steer: 0, boost: false, advancedDrag: 0),
+                track: track
+            )
+        }
+        #expect(abs(deadCar.state.lateral - controlCar.state.lateral) < 0.01)
+
+        for _ in 0..<30 {
+            _ = deadCar.step(
+                delta: step,
+                input: CarInput(steer: 0, boost: false, advancedDrag: 1),
+                track: track
+            )
+            _ = controlCar.step(
+                delta: step,
+                input: CarInput(steer: 0, boost: false, advancedDrag: 0),
+                track: track
+            )
+        }
+        #expect(abs(deadCar.state.lateral - controlCar.state.lateral) > 0.2)
+    }
+
+    @Test func portedTuningMatchesTheWebValues() {
+        #expect(abs(CarTuning.cruise - 11.5) < 0.0001)
+        #expect(abs(CarTuning.advancedCruise - Float(50 / 3.6)) < 0.0001)
+        #expect(abs(CarTuning.advancedTop - Float(52 / 3.6)) < 0.0001)
+
+        let assisted = CarTuning.targetSpeed(
+            advanced: false,
+            straightTime: 0,
+            boosting: false,
+            railContact: false
+        )
+        #expect(abs(assisted - 11.5) < 0.0001)
+        #expect(abs(CarTuning.acceleration - 6) < 0.0001)
+        #expect(abs(CarTuning.steeringRate(speed: 0) - 2.2) < 0.0001)
+        #expect(abs(CarTuning.steeringRate(speed: CarTuning.cruise) - 1.6) < 0.0001)
+
+        let advancedCruise = CarTuning.targetSpeed(
+            advanced: true,
+            straightTime: 0,
+            boosting: false,
+            railContact: false
+        )
+        let advancedTop = CarTuning.targetSpeed(
+            advanced: true,
+            straightTime: 2.5,
+            boosting: false,
+            railContact: false
+        )
+        #expect(abs(advancedCruise - Float(50 / 3.6)) < 0.0001)
+        #expect(abs(advancedTop - Float(52 / 3.6)) < 0.0001)
+
+        let assistedBoost = CarTuning.targetSpeed(
+            advanced: false,
+            straightTime: 0,
+            boosting: true,
+            railContact: false
+        )
+        #expect(abs(assistedBoost - 11.5 * 1.4) < 0.0001)
+
+        let advancedBoost = CarTuning.targetSpeed(
+            advanced: true,
+            straightTime: 0,
+            boosting: true,
+            railContact: false
+        )
+        #expect(abs(advancedBoost - Float(50 / 3.6) * 1.15) < 0.001)
+    }
+
+    @Test func wrongWayAutoRecoversToLastSafePointAndKeepsBoost() {
+        var car = CarPhysics()
+        for _ in 0..<70 { _ = car.step(delta: step, input: .neutral, track: track) }
+        let safeProgress = car.state.progress
+        car.state.boostCharges = 2
+
+        let frame = track.spline.sample(at: car.state.progress)
+        car.state.heading = atan2(frame.tangent.x, frame.tangent.z) + .pi
+
+        var recovered = false
+        for _ in 0..<180 {
+            let result = car.step(delta: step, input: .neutral, track: track)
+            if result.recovered {
+                recovered = true
+                break
+            }
+        }
+
+        #expect(recovered)
+        #expect(car.state.speed == 0)
+        #expect(abs(car.state.progress - safeProgress) < 0.02)
+        #expect(car.state.boostCharges == 2)
+    }
+
+    @Test func advancedKeepsAutoRecover() {
+        var car = CarPhysics()
+        for _ in 0..<70 {
+            _ = car.step(
+                delta: step,
+                input: CarInput(steer: 0, boost: false, advancedDrag: 0),
+                track: track
+            )
+        }
+
+        let frame = track.spline.sample(at: car.state.progress)
+        car.state.heading = atan2(frame.tangent.x, frame.tangent.z) + .pi
+
+        var recovered = false
+        for _ in 0..<180 {
+            let result = car.step(
+                delta: step,
+                input: CarInput(steer: 0, boost: false, advancedDrag: 0),
+                track: track
+            )
+            if result.recovered {
+                recovered = true
+                break
+            }
+        }
+
+        #expect(recovered)
+        #expect(car.state.speed == 0)
+    }
+
+    @Test func stuckAutoRecoversAfterTwoSecondsAndKeepsBoost() {
+        var car = CarPhysics()
+        _ = car.step(delta: step, input: .neutral, track: track)
+        car.state.boostCharges = 2
+
+        var recovered = false
+        for _ in 0..<150 {
+            car.state.speed = 0
+            let result = car.step(delta: step, input: .neutral, track: track)
+            if result.recovered {
+                recovered = true
+                break
+            }
+        }
+
+        #expect(recovered)
+        #expect(car.state.speed == 0)
+        #expect(car.state.boostCharges == 2)
+    }
+
+    @Test func invalidDeltaIsANoOpAndLargeDeltaIsClamped() {
+        var car = CarPhysics()
+        let before = car.state
+        let noOp = car.step(delta: 0, input: .neutral, track: track)
+        #expect(car.state == before)
+        #expect(noOp.state == before)
+        #expect(!noOp.recovered)
+
+        _ = car.step(delta: .nan, input: .neutral, track: track)
+        #expect(car.state == before)
+
+        // A backgrounded app can only advance the simulation by 50 ms.
+        _ = car.step(delta: 1, input: .neutral, track: track)
+        #expect(car.state.speed <= 0.31)
+    }
+
+    @Test func boostChargesStayInsideTheirRange() {
+        var car = CarPhysics()
+        car.state.boostCharges = 99
+        _ = car.step(delta: step, input: .neutral, track: track)
+        #expect(car.state.boostCharges == CarTuning.maxCharges)
+
+        car.state.boostCharges = -5
+        let result = car.step(delta: step, input: CarInput(boost: true), track: track)
+        #expect(result.state.boostCharges == 0)
+        #expect(result.state.boostRemaining == 0)
+
+        car.addCharge()
+        car.addCharge()
+        car.addCharge()
+        car.addCharge()
+        #expect(car.state.boostCharges == CarTuning.maxCharges)
+    }
+}

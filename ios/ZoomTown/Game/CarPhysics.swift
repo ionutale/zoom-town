@@ -1,0 +1,392 @@
+import Foundation
+
+/// A pickup reported by the car. Task 5 fills in the balloon payload; until
+/// then the physics only needs the type to stay in the result contract.
+struct PickupEvent: Equatable, Sendable {}
+
+/// The car tuning, ported from `src/lib/game/car.ts`.
+///
+/// Speeds are metres per second, rates are radians per second and timers are
+/// seconds. Keeping every value here gives a future Fast mode one place to
+/// change and keeps the physics free of magic numbers.
+enum CarTuning {
+    /// Assisted cruise, about 41 km/h.
+    static let cruise: Float = 11.5
+
+    /// Advanced cruise, 50 km/h, drifting to 52 km/h on long straights.
+    static let advancedCruise: Float = 50 / 3.6
+    static let advancedTop: Float = 52 / 3.6
+    static let advancedRampSeconds: Double = 2.5
+
+    static let acceleration: Float = 6
+    static let brakeMultiplier: Float = 2.2
+
+    /// Steering eases from 2.2 rad/s when slow to 1.6 rad/s at cruise.
+    static let steerLow: Float = 2.2
+    static let steerHigh: Float = 1.6
+
+    static let boostMultiplier: Float = 1.4
+    static let advancedBoostMultiplier: Float = 1.15
+    static let boostDuration: Double = 2
+    static let maxCharges = 3
+
+    /// A guardrail touch asks for 10% less than the current target speed.
+    static let railTargetFactor: Float = 0.9
+
+    /// The web's drag steering dead zone is 6 px out of 64 px to full lock.
+    static let steerDeadZone: Double = 6.0 / 64.0
+    static let steerInputThreshold: Float = 0.05
+    static let straightSteer: Float = 0.2
+
+    /// The car only leans toward the road tangent a little on its own.
+    static let tangentFollow: Float = 0.08
+    /// A rail touch slides the car along the tangent instead of pinning it.
+    static let railSlideAlign: Float = 0.9
+
+    static let autopilotIdleSeconds: Double = 5
+    static let autopilotAlignRate: Float = 4.2
+    static let autopilotPullRate: Float = 2.6
+
+    static let wrongWayDot: Float = -0.2
+    static let wrongWaySeconds: Double = 1.5
+    static let stuckSpeed: Float = 0.4
+    static let stuckSeconds: Double = 2
+    static let safeSampleSeconds: Double = 1
+    static let safeMargin: Float = 0.6
+    static let safeForwardDot: Float = 0.5
+
+    /// A backgrounded app must not teleport the car through the world.
+    static let maxStep: Double = 0.05
+
+    /// The speed the car is trying to hold this frame.
+    static func targetSpeed(
+        advanced: Bool,
+        straightTime: Double,
+        boosting: Bool,
+        railContact: Bool
+    ) -> Float {
+        let ramp = Float(min(1, max(0, straightTime / advancedRampSeconds)))
+        let base = advanced
+            ? advancedCruise + (advancedTop - advancedCruise) * ramp
+            : cruise
+        let boost: Float = boosting
+            ? (advanced ? advancedBoostMultiplier : boostMultiplier)
+            : 1
+        let rail: Float = railContact ? railTargetFactor : 1
+        return base * boost * rail
+    }
+
+    static func steeringRate(speed: Float) -> Float {
+        let factor = min(max(speed / cruise, 0), 1)
+        return steerLow + (steerHigh - steerLow) * factor
+    }
+}
+
+/// The observable car pose. `progress` and `lateral` are the car's position on
+/// the circuit, so the renderer never needs the raw world position.
+///
+/// `heading` is the world heading: the spline tangent rotated by the car's
+/// steering error. With no steering the error is zero, so the car follows the
+/// road exactly; steering rotates it relative to the road and makes it drift.
+struct CarState: Equatable, Sendable {
+    var progress: Float
+    var lateral: Float
+    var speed: Float
+    var heading: Float
+    var boostCharges: Int
+    var boostRemaining: Double
+    var onRail: Bool
+    var autopilot: Bool
+
+    static let neutral = CarState(
+        progress: 0,
+        lateral: 0,
+        speed: 0,
+        heading: 0,
+        boostCharges: 0,
+        boostRemaining: 0,
+        onRail: false,
+        autopilot: false
+    )
+}
+
+/// The outcome of one physics step.
+struct CarStepResult: Equatable, Sendable {
+    let state: CarState
+    let pickupEvents: [PickupEvent]
+    let railContact: Bool
+    let recovered: Bool
+}
+
+/// The car simulation: speed, steering, guardrails, boost, autopilot and
+/// auto-recovery. A pure value type with no renderer dependencies, so the
+/// tests can run the whole race loop without a scene.
+///
+/// The web car integrates a world position and projects it back onto the
+/// track. The iOS state is already `progress` + `lateral`, so the same motion
+/// is integrated in the track frame: progress moves by the forward component
+/// of the heading and lateral by the sideways component. That keeps the car
+/// on the road when the child is not steering, while a rail touch still clamps
+/// the car and costs 10% of the target speed.
+struct CarPhysics {
+    var state: CarState
+
+    /// The last safe pose, used by auto-recover. The boost charges and the
+    /// remaining boost survive a recovery; the pose and speed do not.
+    private var safeProgress: Float = 0
+    private var safeLateral: Float = 0
+    /// The heading error relative to the tangent, not the world heading.
+    private var safeHeadingError: Float = 0
+    private var started = false
+
+    private var idleTime: Double = 0
+    private var straightTime: Double = 0
+    private var stuckTime: Double = 0
+    private var wrongWayTime: Double = 0
+    private var safeTimer: Double = 0
+    private var boostWasHeld = false
+
+    init() {
+        state = .neutral
+    }
+
+    /// Adds one boost charge, capped at three. Balloon pickups call this.
+    mutating func addCharge() {
+        state.boostCharges = min(
+            max(state.boostCharges, 0) + 1,
+            CarTuning.maxCharges
+        )
+    }
+
+    /// Advances the car by `delta` seconds. A non-finite or non-positive delta
+    /// is a no-op; anything over 50 ms is clamped so a backgrounded app cannot
+    /// teleport the car.
+    mutating func step(delta: Double, input: CarInput, track: TrackDef) -> CarStepResult {
+        guard delta.isFinite, delta > 0 else {
+            return CarStepResult(
+                state: state,
+                pickupEvents: [],
+                railContact: state.onRail,
+                recovered: false
+            )
+        }
+
+        let dt = Float(min(delta, CarTuning.maxStep))
+        startIfNeeded(track: track)
+
+        state.boostCharges = min(max(state.boostCharges, 0), CarTuning.maxCharges)
+        state.boostRemaining = max(0, state.boostRemaining)
+
+        let advanced = input.advancedDrag != nil
+        let steer = Self.deadZoned(input.advancedDrag ?? input.steer)
+        let isSteering = abs(steer) > CarTuning.steerInputThreshold
+
+        // A boost is a request, not a held state: holding the button must not
+        // buy extra boosts after the first one expires.
+        let boostPressed = input.boost && !boostWasHeld
+        boostWasHeld = input.boost
+        if boostPressed && state.boostCharges > 0 && state.boostRemaining <= 0 {
+            state.boostCharges -= 1
+            state.boostRemaining = CarTuning.boostDuration
+        }
+
+        updateInput(dt: dt, isSteering: isSteering, advanced: advanced)
+
+        let frame = track.spline.sample(at: state.progress)
+        let tangentHeading = Self.heading(of: frame.tangent)
+        var error = Self.shortestAngle(state.heading - tangentHeading)
+
+        updateSpeed(dt: dt, advanced: advanced, steer: steer)
+
+        error -= steer * CarTuning.steeringRate(speed: state.speed) * dt
+        // The car's heading error is only damped a little; steering is what
+        // moves the car off the centreline. The track frame carries the car
+        // around the circuit, so an idle car stays on the road.
+        error *= 1 - CarTuning.tangentFollow * dt
+
+        let advance = state.speed * dt
+        state.progress = TrackSpline.wrap(
+            state.progress + advance * Self.cosine(error) / track.length
+        )
+        state.lateral += advance * Self.sine(error)
+        state.onRail = false
+
+        let halfWidth = track.width / 2
+        if abs(state.lateral) > halfWidth {
+            let sign: Float = state.lateral < 0 ? -1 : 1
+            state.lateral = sign * halfWidth
+            state.onRail = true
+            // Slide along the rail instead of pinning the car into it.
+            error *= 1 - CarTuning.railSlideAlign
+        }
+
+        if state.autopilot {
+            error -= error * min(1, dt * CarTuning.autopilotAlignRate)
+            state.lateral -= state.lateral * min(1, dt * CarTuning.autopilotPullRate)
+        }
+
+        let recovered = updateRecovery(dt: dt, track: track, headingError: &error)
+
+        if state.boostRemaining > 0 {
+            state.boostRemaining = max(0, state.boostRemaining - Double(dt))
+        }
+
+        state.progress = TrackSpline.wrap(state.progress)
+        state.lateral = track.spline.clamp(state.lateral)
+
+        let after = track.spline.sample(at: state.progress)
+        state.heading = Self.shortestAngle(Self.heading(of: after.tangent) + error)
+
+        return CarStepResult(
+            state: state,
+            pickupEvents: [],
+            railContact: state.onRail,
+            recovered: recovered
+        )
+    }
+
+    // MARK: - Assistance
+
+    /// Tracks whether the child is driving. Steering hands control back at
+    /// once; five quiet seconds hand it to the autopilot. Advanced driving
+    /// never gets the autopilot.
+    private mutating func updateInput(dt: Float, isSteering: Bool, advanced: Bool) {
+        if isSteering {
+            idleTime = 0
+            state.autopilot = false
+            return
+        }
+
+        idleTime += Double(dt)
+
+        if advanced {
+            state.autopilot = false
+            return
+        }
+
+        if !state.autopilot && idleTime >= CarTuning.autopilotIdleSeconds {
+            state.autopilot = true
+        }
+    }
+
+    // MARK: - Speed
+
+    private mutating func updateSpeed(dt: Float, advanced: Bool, steer: Float) {
+        if advanced && !state.onRail && abs(steer) < CarTuning.straightSteer {
+            // Long, clean straights let the advanced car creep past 50 km/h.
+            straightTime = min(
+                CarTuning.advancedRampSeconds,
+                straightTime + Double(dt)
+            )
+        } else {
+            straightTime = 0
+        }
+
+        let target = CarTuning.targetSpeed(
+            advanced: advanced,
+            straightTime: straightTime,
+            boosting: state.boostRemaining > 0,
+            railContact: state.onRail
+        )
+        let acceleration = CarTuning.acceleration * dt
+        if state.speed < target {
+            state.speed = min(target, state.speed + acceleration)
+        } else {
+            state.speed = max(
+                target,
+                state.speed - acceleration * CarTuning.brakeMultiplier
+            )
+        }
+    }
+
+    // MARK: - Recovery
+
+    /// Tracks wrong-way and stuck time plus the last safe spot. Returns true
+    /// when the car was recovered this step.
+    private mutating func updateRecovery(
+        dt: Float,
+        track: TrackDef,
+        headingError: inout Float
+    ) -> Bool {
+        // `cos(error)` is the car's forward direction dotted with the tangent.
+        let forwardDot = Self.cosine(headingError)
+
+        if forwardDot < CarTuning.wrongWayDot {
+            wrongWayTime += Double(dt)
+        } else {
+            wrongWayTime = 0
+        }
+
+        if state.speed < CarTuning.stuckSpeed {
+            stuckTime += Double(dt)
+        } else {
+            stuckTime = 0
+        }
+
+        safeTimer += Double(dt)
+        if safeTimer > CarTuning.safeSampleSeconds,
+           abs(state.lateral) < track.width / 2 - CarTuning.safeMargin,
+           forwardDot > CarTuning.safeForwardDot {
+            safeProgress = state.progress
+            safeLateral = state.lateral
+            safeHeadingError = headingError
+            safeTimer = 0
+        }
+
+        guard wrongWayTime > CarTuning.wrongWaySeconds
+            || stuckTime > CarTuning.stuckSeconds else {
+            return false
+        }
+
+        // Recover to the last safe pose, keeping the earned boost.
+        state.progress = TrackSpline.wrap(safeProgress)
+        state.lateral = safeLateral
+        state.speed = 0
+        state.onRail = false
+        headingError = safeHeadingError
+        stuckTime = 0
+        wrongWayTime = 0
+        safeTimer = 0
+        return true
+    }
+
+    // MARK: - Setup and maths
+
+    private mutating func startIfNeeded(track: TrackDef) {
+        guard !started else { return }
+        let frame = track.spline.sample(at: state.progress)
+        state.heading = Self.heading(of: frame.tangent)
+        state.progress = TrackSpline.wrap(state.progress)
+        safeProgress = state.progress
+        safeLateral = state.lateral
+        safeHeadingError = 0
+        started = true
+    }
+
+    /// The 6 px dead zone, normalized: inside it the car goes straight, and
+    /// the remaining travel reaches full lock at 1.0.
+    private static func deadZoned(_ raw: Double) -> Float {
+        let value = raw.isFinite ? min(max(raw, -1), 1) : 0
+        let magnitude = abs(value)
+        guard magnitude > CarTuning.steerDeadZone else { return 0 }
+        let scaled = (magnitude - CarTuning.steerDeadZone)
+            / (1 - CarTuning.steerDeadZone)
+        return Float(value < 0 ? -min(scaled, 1) : min(scaled, 1))
+    }
+
+    private static func heading(of tangent: SIMD3<Float>) -> Float {
+        Float(atan2(Double(tangent.x), Double(tangent.z)))
+    }
+
+    private static func shortestAngle(_ angle: Float) -> Float {
+        Float(atan2(sin(Double(angle)), cos(Double(angle))))
+    }
+
+    private static func sine(_ angle: Float) -> Float {
+        Float(sin(Double(angle)))
+    }
+
+    private static func cosine(_ angle: Float) -> Float {
+        Float(cos(Double(angle)))
+    }
+}
