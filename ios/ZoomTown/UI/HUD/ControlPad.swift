@@ -10,6 +10,10 @@ final class RaceControls {
     /// Assisted steering, `-1` left, `0` straight, `1` right.
     var steer: Double = 0
 
+    /// Advanced drag steering, `-1...1`. The UI passes `dx / 64` and leaves the
+    /// 6 px dead zone to `CarPhysics`.
+    var advancedDrag: Double = 0
+
     private var boostRequested = false
 
     /// A boost is a request, not a held state: each tap buys at most one
@@ -32,6 +36,9 @@ final class RaceControls {
         if steer != 0 {
             steer = 0
         }
+        if advancedDrag != 0 {
+            advancedDrag = 0
+        }
     }
 }
 
@@ -42,6 +49,7 @@ struct ControlPad: View {
     let controls: RaceControls
     let charges: Int
     let enabled: Bool
+    var advanced: Bool = false
 
     private let maxCharges = CarTuning.maxCharges
 
@@ -54,20 +62,22 @@ struct ControlPad: View {
                 boostButton
             }
 
-            HStack {
-                steerButton(
-                    direction: -1,
-                    systemName: "chevron.left",
-                    identifier: "hud.steerLeft",
-                    label: "Steer left"
-                )
-                Spacer(minLength: 0)
-                steerButton(
-                    direction: 1,
-                    systemName: "chevron.right",
-                    identifier: "hud.steerRight",
-                    label: "Steer right"
-                )
+            if !advanced {
+                HStack {
+                    steerButton(
+                        direction: -1,
+                        systemName: "chevron.left",
+                        identifier: "hud.steerLeft",
+                        label: "Steer left"
+                    )
+                    Spacer(minLength: 0)
+                    steerButton(
+                        direction: 1,
+                        systemName: "chevron.right",
+                        identifier: "hud.steerRight",
+                        label: "Steer right"
+                    )
+                }
             }
         }
         .padding(.horizontal, 22)

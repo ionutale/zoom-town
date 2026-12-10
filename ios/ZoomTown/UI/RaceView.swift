@@ -9,18 +9,27 @@ import SwiftUI
 @MainActor
 struct RaceView: View {
     let session: RaceSession
+    let flow: RaceFlow?
 
     @State private var controls = RaceControls()
     @State private var driver = RaceSceneDriver()
+    @State private var result: RaceResult?
+    @State private var showTrophy = false
+    @State private var showTutorial = false
     @Environment(\.scenePhase) private var scenePhase
 
-    init(session: RaceSession) {
+    init(session: RaceSession, flow: RaceFlow? = nil) {
         self.session = session
+        self.flow = flow
     }
 
     private var track: TrackDef {
         session.track ?? TrackCatalog.def(for: .sunnyTown)
     }
+
+    private var advanced: Bool { flow?.advancedDriving ?? false }
+    private var calm: Bool { flow?.reducedMotion ?? false }
+    private var sound: Bool { flow?.sound ?? true }
 
     var body: some View {
         let hud = session.hud
@@ -31,7 +40,9 @@ struct RaceView: View {
                 let root = driver.attach(
                     session: session,
                     track: track,
-                    controls: controls
+                    controls: controls,
+                    calm: calm,
+                    advancedDriving: advanced
                 )
                 content.add(root)
 
@@ -50,6 +61,13 @@ struct RaceView: View {
             }
             .ignoresSafeArea()
 
+            if advanced {
+                AdvancedDragSurface(
+                    controls: controls,
+                    enabled: phase == .racing
+                )
+            }
+
             RaceHUD(
                 hud: hud,
                 carID: session.carID,
@@ -65,17 +83,74 @@ struct RaceView: View {
             ControlPad(
                 controls: controls,
                 charges: hud.boostCharges,
-                enabled: phase == .racing
+                enabled: phase == .racing,
+                advanced: advanced
             )
 
             if phase == .paused {
-                PauseOverlay(onResume: {
-                    controls.releaseSteering()
-                    session.resume()
-                })
+                if showTutorial {
+                    TutorialView(
+                        advanced: advanced,
+                        calm: calm,
+                        onDone: {
+                            showTutorial = false
+                            flow?.markTutorialSeen()
+                        }
+                    )
+                } else {
+                    PauseMenu(
+                        sound: sound,
+                        onResume: {
+                            controls.releaseSteering()
+                            session.resume()
+                        },
+                        onRestart: restart,
+                        onTutorial: {
+                            controls.releaseSteering()
+                            showTutorial = true
+                        },
+                        onSound: {
+                            if let flow {
+                                flow.setSound(!flow.sound)
+                            }
+                        },
+                        onHome: goHome
+                    )
+                }
+            }
+
+            if phase == .finished, let result {
+                ResultsView(
+                    result: result,
+                    onAgain: restart,
+                    onHome: goHome
+                )
+
+                if showTrophy {
+                    TrophyView(onClose: {
+                        showTrophy = false
+                    })
+                }
             }
         }
         .background(Tokens.sky)
+        .onAppear {
+            if session.phase == .finished {
+                finalizeRace()
+            }
+        }
+        .onChange(of: session.phase) { _, newPhase in
+            switch newPhase {
+            case .finished:
+                finalizeRace()
+            case .countdown:
+                result = nil
+                showTrophy = false
+                showTutorial = false
+            default:
+                break
+            }
+        }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase != .active {
                 controls.releaseSteering()
@@ -85,6 +160,75 @@ struct RaceView: View {
         .onDisappear {
             driver.stop()
         }
+    }
+
+    // MARK: - Finish and exits
+
+    private func finalizeRace() {
+        guard result == nil, session.phase == .finished else { return }
+
+        if let flow, let recorded = flow.finish() {
+            result = recorded
+            showTrophy = recorded.trophy
+            return
+        }
+
+        // The DEBUG demo has no profile; still show the finish card instead of
+        // freezing on the road with no way forward.
+        result = RaceResult(
+            stars: StarRules.stars(forBalloons: session.collectedBalloons),
+            balloons: session.collectedBalloons,
+            trophy: false,
+            recorded: false
+        )
+    }
+
+    private func restart() {
+        controls.releaseSteering()
+        result = nil
+        showTrophy = false
+        showTutorial = false
+        if let flow {
+            flow.restart()
+        } else {
+            session.start(track: track, car: session.carID)
+        }
+    }
+
+    private func goHome() {
+        controls.releaseSteering()
+        if let flow {
+            flow.home()
+        }
+    }
+}
+
+/// The Advanced driving surface: a full-screen drag area under the HUD. The UI
+/// passes `dx / 64`; `CarPhysics` owns the 6 px dead zone and the clamp.
+private struct AdvancedDragSurface: View {
+    let controls: RaceControls
+    let enabled: Bool
+
+    var body: some View {
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard enabled else { return }
+                        controls.advancedDrag = min(
+                            1,
+                            max(-1, Double(value.translation.width / 64))
+                        )
+                    }
+                    .onEnded { _ in
+                        controls.advancedDrag = 0
+                    }
+            )
+            .allowsHitTesting(enabled)
+            .accessibilityIdentifier("hud.advancedDrag")
+            .accessibilityLabel("Drag to steer")
     }
 }
 
@@ -115,6 +259,8 @@ final class RaceSceneDriver {
     @ObservationIgnored private var confettiFired = false
     @ObservationIgnored private var rig: CameraRig?
     @ObservationIgnored private var subscription: EventSubscription?
+    @ObservationIgnored private var calm = false
+    @ObservationIgnored private var advancedDriving = false
 
     @ObservationIgnored private var cameraYaw: Float = 0
     @ObservationIgnored private var cameraFOV: Float = CameraRig.baseFOV
@@ -123,7 +269,9 @@ final class RaceSceneDriver {
     func attach(
         session: RaceSession,
         track: TrackDef,
-        controls: RaceControls
+        controls: RaceControls,
+        calm: Bool = false,
+        advancedDriving: Bool = false
     ) -> Entity {
         if let root {
             return root
@@ -146,6 +294,8 @@ final class RaceSceneDriver {
         self.elapsed = 0
         self.confettiFired = false
         self.rig = CameraRig(track: track)
+        self.calm = calm
+        self.advancedDriving = advancedDriving
         self.carEntity = scene.findEntity(named: "Car")
         self.cameraEntity = scene.findEntity(named: "RaceCamera") as? PerspectiveCamera
         self.rivalEntities = (0..<RivalTuning.lanes.count).compactMap {
@@ -176,11 +326,18 @@ final class RaceSceneDriver {
     func tick(delta: Double) {
         guard let session, let controls else { return }
         let dt = Float(min(max(delta, 0), CarTuning.maxStep))
+        let boost = controls.consumeBoost()
 
-        session.input = CarInput(
-            steer: controls.steer,
-            boost: controls.consumeBoost()
-        )
+        if advancedDriving {
+            session.input = CarInput(
+                steer: 0,
+                boost: boost,
+                advancedDrag: controls.advancedDrag
+            )
+        } else {
+            session.input = CarInput(steer: controls.steer, boost: boost)
+        }
+
         session.step(delta: Double(dt))
         updateScene(delta: dt)
     }
@@ -282,7 +439,7 @@ final class RaceSceneDriver {
             car: eased,
             speed: car.speed,
             boost: car.boostRemaining > 0,
-            calm: false
+            calm: calm
         )
 
         // The web eases FOV at 4/s; a first frame applies it immediately.
@@ -295,49 +452,6 @@ final class RaceSceneDriver {
             lens.fieldOfViewInDegrees = cameraFOV
             lens.fieldOfViewOrientation = .vertical
             cameraEntity.components[PerspectiveCameraComponent.self] = lens
-        }
-    }
-}
-
-// MARK: - Pause
-
-/// The minimal pause overlay for this task: pause the race and offer Resume.
-/// Task 10 replaces it with the full pause menu.
-private struct PauseOverlay: View {
-    let onResume: () -> Void
-
-    var body: some View {
-        ZStack {
-            Tokens.ink.opacity(0.42)
-                .ignoresSafeArea()
-
-            VStack(spacing: 22) {
-                Text("Paused")
-                    .font(Theme.Typography.title(34))
-                    .foregroundStyle(Tokens.ink)
-
-                Button(action: onResume) {
-                    Text("Resume")
-                        .font(Theme.Typography.heading(22))
-                        .foregroundStyle(Tokens.cream)
-                        .padding(.horizontal, 34)
-                        .frame(minWidth: 160, minHeight: 64)
-                        .background(
-                            Capsule()
-                                .fill(Tokens.blue)
-                                .shadow(color: Tokens.shadow, radius: 0, x: 0, y: 4)
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("pause.resume")
-                .accessibilityLabel("Resume")
-            }
-            .padding(30)
-            .background(
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(Tokens.cream)
-                    .shadow(color: Tokens.shadow, radius: 12, x: 0, y: 6)
-            )
         }
     }
 }
