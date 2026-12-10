@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Device settings plus per-profile reset. Every change is written through the
 /// model, so it survives a relaunch. The Full game card opens the parent-facing
-/// store sheet; the Game Center row opens Apple's standard dashboard. The iCloud
-/// row arrives in Task 15.
+/// store sheet; the Game Center row opens Apple's standard dashboard; the
+/// iCloud row reports the optional progress sync without a sign-in flow.
 struct SettingsView: View {
     let model: AppModel
 
@@ -28,6 +28,7 @@ struct SettingsView: View {
                         fullGameRow
                         restoreRow
                         gameCenterRow
+                        CloudStatusView(status: model.cloudStatus)
                         if let message = model.storeMessage {
                             Text(message)
                                 .font(Theme.Typography.body(15))

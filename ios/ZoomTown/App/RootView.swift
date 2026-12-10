@@ -55,6 +55,7 @@ struct RootView: View {
         // relaunch.
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
+            model.syncCloud()
             Task { await model.refreshEntitlement() }
         }
     }

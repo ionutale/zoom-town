@@ -53,6 +53,10 @@ final class AppModel {
     /// Settings attempt without ever blocking play.
     private(set) var gameCenterAuthenticated: Bool
 
+    /// The last resolved iCloud state for the parent-facing Settings row. The
+    /// game is fully playable in every case.
+    private(set) var cloudStatus: CloudSaveStatus
+
     /// The single audio engine for the whole app. Screens route events through
     /// it and the persisted settings are applied here, so mute and levels
     /// survive a relaunch and the app stays playable with sound off.
@@ -62,6 +66,10 @@ final class AppModel {
     /// child plays exactly the same game.
     @ObservationIgnored let gameCenter: GameCenterServicing
 
+    /// Progress sync through iCloud. Optional: the local save is the source of
+    /// truth and the game never waits for the cloud.
+    @ObservationIgnored let cloud: CloudSaveServicing
+
     @ObservationIgnored private let store: SaveStoring
     @ObservationIgnored private let storeService: StoreServicing
 
@@ -70,19 +78,23 @@ final class AppModel {
         store: SaveStoring? = nil,
         storeService: StoreServicing? = nil,
         audio: AudioEngine? = nil,
-        gameCenter: GameCenterServicing? = nil
+        gameCenter: GameCenterServicing? = nil,
+        cloud: CloudSaveServicing? = nil
     ) {
         let resolvedStore = store ?? FileSaveStore()
         let resolvedStoreService = storeService ?? StoreService()
         let resolvedAudio = audio ?? AudioEngine()
         let resolvedGameCenter = gameCenter ?? GameCenterService()
+        let resolvedCloud = cloud ?? CloudSaveService()
         let initialEntitlement = resolvedStoreService.entitlement
         self.store = resolvedStore
         self.storeService = resolvedStoreService
         self.entitlement = initialEntitlement
         self.audio = resolvedAudio
         self.gameCenter = resolvedGameCenter
+        self.cloud = resolvedCloud
         self.gameCenterAuthenticated = resolvedGameCenter.isAuthenticated
+        self.cloudStatus = (resolvedCloud as? CloudSaveObserving)?.status ?? .off
 
         #if DEBUG
         // UI tests start from the empty three-slot save. The argument is only
@@ -143,6 +155,16 @@ final class AppModel {
                 car: demoStart.car
             )
         }
+
+        // iCloud merges before the first frame so a second device never shows
+        // stale stars for a frame. When there is no payload yet this publishes
+        // the local save; when there is no account it does nothing.
+        if let observingCloud = resolvedCloud as? CloudSaveObserving {
+            observingCloud.onExternalChange = { [weak self] remote in
+                self?.mergeCloud(remote)
+            }
+        }
+        syncCloud()
 
         if let observing = resolvedStoreService as? EntitlementObserving {
             observing.onEntitlementChange = { [weak self] updated in
@@ -318,7 +340,7 @@ final class AppModel {
             entitlement: entitlement
         )
         save = updated
-        store.save(updated)
+        persist()
 
         if result.recorded {
             reportGameCenter(result, isFirstRace: isFirstRace)
@@ -489,6 +511,10 @@ final class AppModel {
         if next == .full {
             surfacePendingTrophyIfNeeded()
         }
+
+        // A purchase can change what this device can select, so publish the
+        // current save once the entitlement settles.
+        pushCloud()
     }
 
     /// A free-tier child can reach three stars before buying. The trophy is
@@ -503,6 +529,7 @@ final class AppModel {
         else { return }
 
         profile.trophySeen = true
+        profile.updatedAt = Date()
         save.profiles[slot] = profile
         persist()
         pendingTrophy = true
@@ -514,6 +541,61 @@ final class AppModel {
 
     func dismissPendingTrophy() {
         pendingTrophy = false
+    }
+
+    // MARK: - iCloud
+
+    /// Reads the cloud save and merges it into the local one. Called at launch
+    /// and on every foreground; also after another device writes the shared
+    /// payload. When the cloud is unavailable the local save is untouched.
+    func syncCloud() {
+        cloudStatus = (cloud as? CloudSaveObserving)?.status ?? .off
+        guard cloudStatus == .available else { return }
+
+        guard let remote = cloud.load() else {
+            // First run on any device: publish the local save.
+            cloud.save(save)
+            return
+        }
+        mergeCloud(remote)
+    }
+
+    /// Merges a cloud payload, slot by slot, and converges the two sides.
+    ///
+    /// The local save is written first. The cloud is only written back when
+    /// the merge learned progress the payload did not have; that guard is what
+    /// keeps our own external-change echo from starting a feedback loop.
+    private func mergeCloud(_ remote: SaveData) {
+        cloudStatus = (cloud as? CloudSaveObserving)?.status ?? .off
+        guard cloudStatus == .available else { return }
+
+        let merged = merge(local: save, cloud: remote)
+
+        // The entitlement is per device, so a paid selection merged from
+        // another device still falls back to Bear and Sunny Town here.
+        var normalized = merged
+        for index in normalized.profiles.indices {
+            if let profile = normalized.profiles[index] {
+                normalized.profiles[index] = normalize(profile, entitlement: entitlement)
+            }
+        }
+
+        if normalized != save {
+            save = normalized
+            store.save(save)
+        }
+
+        if merged != remote {
+            cloud.save(merged)
+        }
+    }
+
+    /// Writes the local save to iCloud after a local change. A missing account
+    /// or a failed write never blocks the game.
+    private func pushCloud() {
+        cloudStatus = (cloud as? CloudSaveObserving)?.status ?? .off
+        guard cloudStatus == .available else { return }
+        cloud.save(save)
     }
 
     // MARK: - Persistence
@@ -531,6 +613,7 @@ final class AppModel {
 
     private func persist() {
         store.save(save)
+        pushCloud()
     }
 }
 
