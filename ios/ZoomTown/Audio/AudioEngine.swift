@@ -13,7 +13,7 @@ enum AudioLoop: Hashable, Sendable {
 @MainActor
 protocol AudioPlayback: AnyObject {
     func prepare(urls: [URL]) async
-    func playOneShot(url: URL, volume: Float, rate: Float)
+    func playOneShot(url: URL, volume: Float)
     func startLoop(_ channel: AudioLoop, url: URL, volume: Float, rate: Float)
     func updateLoop(_ channel: AudioLoop, volume: Float, rate: Float)
     func stopLoop(_ channel: AudioLoop)
@@ -48,6 +48,7 @@ final class AudioEngine {
     private var wantsMusic = false
     private var wantsEngine = false
     private var voiceActive = false
+    private var voiceGeneration = 0
     private var engineLevel = AudioLevels.engineBaseLevel
 
     init(
@@ -108,17 +109,15 @@ final class AudioEngine {
         guard let url = urlResolver(event, .it) else { return }
         let gain = AudioLevels.oneShotGain(for: event)
         let volume = isMuted ? 0 : AudioLevels.effectsGain * effectsVolume * gain
-        playback.playOneShot(
-            url: url,
-            volume: volume,
-            rate: AudioLevels.oneShotRate(for: event)
-        )
+        playback.playOneShot(url: url, volume: volume)
     }
 
     func playVoice(_ voiceID: String, lang: Lang) {
         let event = AudioEvent.voice(voiceID: voiceID, lang: lang)
         guard let url = urlResolver(event, lang) else { return }
 
+        voiceGeneration += 1
+        let generation = voiceGeneration
         voiceActive = true
         ducker.duckForVoice(true)
         updateMusicLoopVolume()
@@ -126,7 +125,9 @@ final class AudioEngine {
             url: url,
             volume: isMuted ? 0 : AudioLevels.voiceGain * effectsVolume
         ) { [weak self] in
-            guard let self else { return }
+            guard let self, self.voiceGeneration == generation else {
+                return
+            }
             self.voiceActive = false
             self.ducker.duckForVoice(false)
             self.updateMusicLoopVolume()
@@ -134,6 +135,7 @@ final class AudioEngine {
     }
 
     func stopVoice() {
+        voiceGeneration += 1
         playback.stopVoice()
         voiceActive = false
         ducker.duckForVoice(false)
@@ -209,6 +211,7 @@ final class AudioEngine {
         guard changed else { return }
 
         if muted {
+            voiceGeneration += 1
             playback.stopVoice()
             voiceActive = false
             ducker.duckForVoice(false)
@@ -219,9 +222,6 @@ final class AudioEngine {
 
         if wantsMusic { startMusic() }
         if wantsEngine { startEngine() }
-        if voiceActive {
-            playback.updateVoice(volume: AudioLevels.voiceGain * effectsVolume)
-        }
     }
 
     func setMusicVolume(_ value: Float) {
@@ -262,6 +262,110 @@ final class AudioEngine {
     }
 }
 
+// MARK: - Production graph support
+
+/// Owns the engine loop's player and the varispeed unit between it and the
+/// mixer. `AVAudioPlayerNode.rate` is ignored on a plain mixer connection; the
+/// speed and boost shift has to live on a real rate unit.
+@MainActor
+final class EngineRateControl {
+    let player = AVAudioPlayerNode()
+    let varispeed = AVAudioUnitVarispeed()
+    private(set) var rate: Float = 1
+
+    func setRate(_ rate: Float) {
+        let clamped = min(max(rate, 0.25), 4)
+        self.rate = clamped
+        varispeed.rate = clamped
+    }
+
+    func attach(to engine: AVAudioEngine, format: AVAudioFormat) {
+        engine.attach(player)
+        engine.attach(varispeed)
+        engine.connect(player, to: varispeed, format: format)
+        engine.connect(varispeed, to: engine.mainMixerNode, format: format)
+    }
+}
+
+/// The session calls the interruption path needs. Production wraps
+/// `AVAudioSession`; tests substitute a recorder.
+@MainActor
+protocol AudioSessionActivating: AnyObject {
+    func activate() throws
+}
+
+@MainActor
+final class SystemAudioSession: AudioSessionActivating {
+    func activate() throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(
+            .ambient,
+            mode: .default,
+            options: [.mixWithOthers]
+        )
+        try session.setActive(true)
+    }
+}
+
+/// Handles begin/end interruptions in one testable place.
+///
+/// An `.ended` event with `.shouldResume` re-asserts the category and active
+/// state before restarting the engine. A failed activation is swallowed so a
+/// later gesture or loop start can retry instead of killing the race.
+@MainActor
+final class InterruptionRecovery {
+    private let session: any AudioSessionActivating
+    private let isRunning: () -> Bool
+    private let pause: () -> Void
+    private let resume: () throws -> Void
+    private var wasRunning = false
+
+    init(
+        session: any AudioSessionActivating,
+        isRunning: @escaping () -> Bool,
+        pause: @escaping () -> Void,
+        resume: @escaping () throws -> Void
+    ) {
+        self.session = session
+        self.isRunning = isRunning
+        self.pause = pause
+        self.resume = resume
+    }
+
+    func handle(typeRaw: UInt?, optionsRaw: UInt?) {
+        guard let typeRaw,
+              let type = AVAudioSession.InterruptionType(rawValue: typeRaw)
+        else { return }
+
+        switch type {
+        case .began:
+            wasRunning = isRunning()
+            pause()
+        case .ended:
+            let options = AVAudioSession.InterruptionOptions(
+                rawValue: optionsRaw ?? 0
+            )
+            guard options.contains(.shouldResume), wasRunning else { return }
+            do {
+                try session.activate()
+                try resume()
+            } catch {
+                // Silent for this call; the next gesture starts a fresh loop.
+            }
+        @unknown default:
+            break
+        }
+    }
+}
+
+/// A decoded buffer with its source URL. `AVAudioPCMBuffer` is not marked
+/// `Sendable`, but decoding hands ownership from the worker task to the main
+/// actor and the buffer is read-only afterwards.
+private struct DecodedSample: @unchecked Sendable {
+    let url: URL
+    let buffer: AVAudioPCMBuffer
+}
+
 // MARK: - Production playback
 
 /// AVAudioEngine + AVAudioPlayerNode implementation.
@@ -274,7 +378,8 @@ final class AudioEngine {
 final class AVAudioPlayback: AudioPlayback {
     private let engine = AVAudioEngine()
     private let musicPlayer = AVAudioPlayerNode()
-    private let enginePlayer = AVAudioPlayerNode()
+    private let engineRate = EngineRateControl()
+    private let session: any AudioSessionActivating
     private var buffers: [URL: AVAudioPCMBuffer] = [:]
     private var oneShotPlayers: [URL: [AVAudioPlayerNode]] = [:]
     private var oneShotCursor: [URL: Int] = [:]
@@ -285,37 +390,61 @@ final class AVAudioPlayback: AudioPlayback {
     private var connected: Set<ObjectIdentifier> = []
     private var prepared = false
     private var interruptionObserver: NSObjectProtocol?
-    private var wasRunning = false
+
+    private lazy var recovery = InterruptionRecovery(
+        session: session,
+        isRunning: { [weak self] in self?.engine.isRunning ?? false },
+        pause: { [weak self] in self?.engine.pause() },
+        resume: { [weak self] in
+            guard let self else { return }
+            if !self.engine.isRunning {
+                try self.engine.start()
+            }
+        }
+    )
+
+    init(session: any AudioSessionActivating = SystemAudioSession()) {
+        self.session = session
+    }
 
     func prepare(urls: [URL]) async {
         guard !prepared else { return }
         prepared = true
 
-        // Let the first frame paint before touching the audio graph.
-        await Task.yield()
-        configureSession()
+        // Decode every file off the main actor; only the graph wiring below
+        // touches AVAudioEngine. The first frame is already on screen when
+        // this task begins, and the decode no longer blocks a tap.
+        let samples = await Task.detached(priority: .userInitiated) {
+            Self.decodeSamples(urls)
+        }.value
+
+        do {
+            try session.activate()
+        } catch {
+            // Simulators and a route change can refuse activation; playback
+            // then stays silent without affecting the game.
+        }
         installInterruptionObserver()
 
-        for url in urls {
-            guard let buffer = loadBuffer(url) else { continue }
-            buffers[url] = buffer
+        for sample in samples {
+            buffers[sample.url] = sample.buffer
 
-            if url.path.contains("/music/") {
-                attachAndConnect(musicPlayer, format: buffer.format)
-            } else if url.lastPathComponent == "engine.m4a" {
-                attachAndConnect(enginePlayer, format: buffer.format)
-            } else if url.path.contains("/voice/") {
+            if sample.url.path.contains("/music/") {
+                attachAndConnect(musicPlayer, format: sample.buffer.format)
+            } else if sample.url.lastPathComponent == "engine.m4a" {
+                engineRate.attach(to: engine, format: sample.buffer.format)
+            } else if sample.url.path.contains("/voice/") {
                 let player = AVAudioPlayerNode()
-                attachAndConnect(player, format: buffer.format)
-                voicePlayers[url] = player
+                attachAndConnect(player, format: sample.buffer.format)
+                voicePlayers[sample.url] = player
             } else {
                 let players = (0..<2).map { _ -> AVAudioPlayerNode in
                     let player = AVAudioPlayerNode()
-                    attachAndConnect(player, format: buffer.format)
+                    attachAndConnect(player, format: sample.buffer.format)
                     return player
                 }
-                oneShotPlayers[url] = players
-                oneShotCursor[url] = 0
+                oneShotPlayers[sample.url] = players
+                oneShotCursor[sample.url] = 0
             }
         }
 
@@ -329,11 +458,12 @@ final class AVAudioPlayback: AudioPlayback {
         }
     }
 
-    func playOneShot(url: URL, volume: Float, rate: Float) {
+    func playOneShot(url: URL, volume: Float) {
         guard let buffer = buffers[url],
               let players = oneShotPlayers[url],
               !players.isEmpty
         else { return }
+        ensureRunning()
 
         let index = (oneShotCursor[url] ?? 0) % players.count
         oneShotCursor[url] = (index + 1) % players.count
@@ -341,38 +471,58 @@ final class AVAudioPlayback: AudioPlayback {
 
         player.stop()
         player.volume = volume
-        player.rate = rate
         player.scheduleBuffer(buffer, at: nil, options: .interrupts)
         player.play()
     }
 
     func startLoop(_ channel: AudioLoop, url: URL, volume: Float, rate: Float) {
-        let player = channel == .music ? musicPlayer : enginePlayer
         guard let buffer = buffers[url] else { return }
+        ensureRunning()
 
-        if loopURLs[channel] == url, player.isPlaying {
+        if channel == .engine {
+            let player = engineRate.player
+            if loopURLs[.engine] == url, player.isPlaying {
+                player.volume = volume
+                engineRate.setRate(rate)
+                return
+            }
+
+            player.stop()
             player.volume = volume
-            player.rate = rate
+            engineRate.setRate(rate)
+            player.scheduleBuffer(buffer, at: nil, options: .loops)
+            player.play()
+            loopURLs[.engine] = url
             return
         }
 
-        player.stop()
-        player.volume = volume
-        player.rate = rate
-        player.scheduleBuffer(buffer, at: nil, options: .loops)
-        player.play()
-        loopURLs[channel] = url
+        if loopURLs[.music] == url, musicPlayer.isPlaying {
+            musicPlayer.volume = volume
+            return
+        }
+
+        musicPlayer.stop()
+        musicPlayer.volume = volume
+        musicPlayer.scheduleBuffer(buffer, at: nil, options: .loops)
+        musicPlayer.play()
+        loopURLs[.music] = url
     }
 
     func updateLoop(_ channel: AudioLoop, volume: Float, rate: Float) {
-        let player = channel == .music ? musicPlayer : enginePlayer
-        player.volume = volume
-        player.rate = rate
+        if channel == .engine {
+            engineRate.player.volume = volume
+            engineRate.setRate(rate)
+            return
+        }
+        musicPlayer.volume = volume
     }
 
     func stopLoop(_ channel: AudioLoop) {
-        let player = channel == .music ? musicPlayer : enginePlayer
-        player.stop()
+        if channel == .engine {
+            engineRate.player.stop()
+        } else {
+            musicPlayer.stop()
+        }
         loopURLs[channel] = nil
     }
 
@@ -384,7 +534,13 @@ final class AVAudioPlayback: AudioPlayback {
         guard let buffer = buffers[url], let player = voicePlayers[url] else {
             return
         }
+        ensureRunning()
 
+        // Stop the line that was speaking before switching nodes. The engine's
+        // generation token also ignores the stopped line's completion handler.
+        if let previous = activeVoiceURL {
+            voicePlayers[previous]?.stop()
+        }
         activeVoiceURL = url
         player.stop()
         player.volume = volume
@@ -414,24 +570,36 @@ final class AVAudioPlayback: AudioPlayback {
         engine.mainMixerNode.outputVolume = volume
     }
 
-    // MARK: - Setup
+    // MARK: - Startup retry
 
-    private func configureSession() {
-        let session = AVAudioSession.sharedInstance()
+    /// A failed interruption resume is retried at the next gesture, voice or
+    /// loop start rather than leaving the rest of the race silent.
+    private func ensureRunning() {
+        guard !engine.isRunning else { return }
         do {
-            try session.setCategory(
-                .ambient,
-                mode: .default,
-                options: [.mixWithOthers]
-            )
-            try session.setActive(true)
+            try session.activate()
+            try engine.start()
         } catch {
-            // Simulators and a route change can refuse activation; playback
-            // then stays silent without affecting the game.
+            // The next call retries; the game remains playable silently.
         }
     }
 
-    private func loadBuffer(_ url: URL) -> AVAudioPCMBuffer? {
+    // MARK: - Decoding
+
+    /// Reads every file on a worker task. A missing or corrupt file is skipped
+    /// so one bad sample cannot stop the other 36.
+    nonisolated private static func decodeSamples(
+        _ urls: [URL]
+    ) -> [DecodedSample] {
+        urls.compactMap { url in
+            guard let buffer = decodeBuffer(url) else { return nil }
+            return DecodedSample(url: url, buffer: buffer)
+        }
+    }
+
+    nonisolated private static func decodeBuffer(
+        _ url: URL
+    ) -> AVAudioPCMBuffer? {
         guard let file = try? AVAudioFile(forReading: url),
               file.length > 0,
               let buffer = AVAudioPCMBuffer(
@@ -474,32 +642,8 @@ final class AVAudioPlayback: AudioPlayback {
             let optionsRaw = notification
                 .userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt
             MainActor.assumeIsolated {
-                self?.handleInterruption(typeRaw: typeRaw, optionsRaw: optionsRaw)
+                self?.recovery.handle(typeRaw: typeRaw, optionsRaw: optionsRaw)
             }
-        }
-    }
-
-    private func handleInterruption(typeRaw: UInt?, optionsRaw: UInt?) {
-        guard let typeRaw,
-              let type = AVAudioSession.InterruptionType(rawValue: typeRaw)
-        else { return }
-
-        switch type {
-        case .began:
-            wasRunning = engine.isRunning
-            engine.pause()
-        case .ended:
-            let options = AVAudioSession.InterruptionOptions(
-                rawValue: optionsRaw ?? 0
-            )
-            guard options.contains(.shouldResume), wasRunning else { return }
-            do {
-                try engine.start()
-            } catch {
-                // The next explicit gesture can start a fresh race loop.
-            }
-        @unknown default:
-            break
         }
     }
 }

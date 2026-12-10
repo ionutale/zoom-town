@@ -46,9 +46,6 @@ enum AudioLevels {
     static let engineSpeedRate: Float = 0.55
     static let engineBoostRate: Float = 0.18
 
-    /// The final GO beep is shorter and brighter than the 3-2-1 beats.
-    static let countdownRate: Float = 1.4
-
     static func clamp01(_ value: Float) -> Float {
         guard value.isFinite else { return 1 }
         return min(1, max(0, value))
@@ -70,7 +67,4 @@ enum AudioLevels {
         }
     }
 
-    static func oneShotRate(for event: AudioEvent) -> Float {
-        event == .countdown ? countdownRate : 1
-    }
 }

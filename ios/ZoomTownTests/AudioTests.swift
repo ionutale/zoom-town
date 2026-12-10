@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 @testable import ZoomTown
@@ -155,6 +156,148 @@ import Testing
         expectClose(fake.loops[.music]?.volume, AudioLevels.musicGain * 0.5)
     }
 
+    @Test func olderVoiceCompletionCannotUnduckANewerLine() async {
+        let fake = FakeAudioPlayback()
+        let engine = makeEngine(fake)
+        await engine.preload()
+        engine.play(.musicLoop)
+
+        engine.play(.voice(voiceID: "great", lang: .en))
+        engine.play(.voice(voiceID: "go", lang: .en))
+        #expect(fake.voiceLines.count == 2)
+        expectClose(
+            fake.loops[.music]?.volume,
+            AudioLevels.musicDuckedGain
+        )
+
+        // The line the child interrupted finishes after the new one started.
+        // Its stale completion must not restore the music yet.
+        fake.finishVoice(at: 0)
+        expectClose(
+            fake.loops[.music]?.volume,
+            AudioLevels.musicDuckedGain
+        )
+
+        fake.finishVoice(at: 0)
+        expectClose(fake.loops[.music]?.volume, AudioLevels.musicGain)
+    }
+
+    @Test func engineRateWrapperDrivesAVarispeedInTheGraph() throws {
+        let control = EngineRateControl()
+        #expect(control.rate == 1)
+        #expect(control.player.rate == 1)
+
+        control.setRate(1.51)
+
+        expectClose(control.rate, 1.51)
+        expectClose(control.varispeed.rate, 1.51)
+        // The player's own rate is not the mechanism and is left untouched.
+        expectClose(control.player.rate, 1)
+
+        let engine = AVAudioEngine()
+        let format = try #require(
+            AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)
+        )
+        control.attach(to: engine, format: format)
+
+        let playerOutput = engine.outputConnectionPoints(
+            for: control.player,
+            outputBus: 0
+        )
+        #expect(playerOutput.contains { $0.node === control.varispeed })
+
+        let varispeedOutput = engine.outputConnectionPoints(
+            for: control.varispeed,
+            outputBus: 0
+        )
+        #expect(varispeedOutput.contains { $0.node === engine.mainMixerNode })
+    }
+
+    @Test func engineRateWrapperClampsToVarispeedRange() {
+        let control = EngineRateControl()
+        control.setRate(0.1)
+        expectClose(control.varispeed.rate, 0.25)
+        control.setRate(8)
+        expectClose(control.varispeed.rate, 4)
+    }
+
+    @Test func interruptionEndReactivatesSessionBeforeResuming() {
+        let session = FakeAudioSession()
+        var running = true
+        var pauses = 0
+        var resumes = 0
+        let recovery = InterruptionRecovery(
+            session: session,
+            isRunning: { running },
+            pause: {
+                pauses += 1
+                running = false
+            },
+            resume: {
+                resumes += 1
+                running = true
+            }
+        )
+
+        recovery.handle(
+            typeRaw: AVAudioSession.InterruptionType.began.rawValue,
+            optionsRaw: 0
+        )
+        #expect(pauses == 1)
+        #expect(!running)
+
+        recovery.handle(
+            typeRaw: AVAudioSession.InterruptionType.ended.rawValue,
+            optionsRaw: AVAudioSession.InterruptionOptions.shouldResume.rawValue
+        )
+        #expect(session.activateCount == 1)
+        #expect(resumes == 1)
+        #expect(running)
+    }
+
+    @Test func interruptionEndWithoutShouldResumeStaysSilent() {
+        let session = FakeAudioSession()
+        var resumes = 0
+        let recovery = InterruptionRecovery(
+            session: session,
+            isRunning: { true },
+            pause: {},
+            resume: { resumes += 1 }
+        )
+
+        recovery.handle(
+            typeRaw: AVAudioSession.InterruptionType.ended.rawValue,
+            optionsRaw: 0
+        )
+
+        #expect(session.activateCount == 0)
+        #expect(resumes == 0)
+    }
+
+    @Test func failedSessionReactivationDoesNotFakeAResume() {
+        let session = FakeAudioSession()
+        session.error = TestAudioError.activation
+        var resumes = 0
+        let recovery = InterruptionRecovery(
+            session: session,
+            isRunning: { true },
+            pause: {},
+            resume: { resumes += 1 }
+        )
+
+        recovery.handle(
+            typeRaw: AVAudioSession.InterruptionType.began.rawValue,
+            optionsRaw: 0
+        )
+        recovery.handle(
+            typeRaw: AVAudioSession.InterruptionType.ended.rawValue,
+            optionsRaw: AVAudioSession.InterruptionOptions.shouldResume.rawValue
+        )
+
+        #expect(session.activateCount == 1)
+        #expect(resumes == 0)
+    }
+
     @Test func engineLoopFollowsSpeedAndStops() async {
         let fake = FakeAudioPlayback()
         let engine = makeEngine(fake)
@@ -251,7 +394,6 @@ final class FakeAudioPlayback: AudioPlayback {
     struct OneShot: Equatable {
         let url: URL
         let volume: Float
-        let rate: Float
     }
 
     struct Loop: Equatable {
@@ -260,23 +402,31 @@ final class FakeAudioPlayback: AudioPlayback {
         var rate: Float
     }
 
+    struct VoiceLine {
+        let url: URL
+        var volume: Float
+        let completion: @MainActor @Sendable () -> Void
+    }
+
     private(set) var prepared: [URL] = []
     private(set) var oneShots: [OneShot] = []
     private(set) var loops: [AudioLoop: Loop] = [:]
-    private(set) var voice: (url: URL, volume: Float)?
+    private(set) var voiceLines: [VoiceLine] = []
     private(set) var voiceStops = 0
     private(set) var masterVolume: Float = 1
 
-    private var voiceCompletion: (@MainActor @Sendable () -> Void)?
-
     var lastOneShot: OneShot? { oneShots.last }
+    var voice: (url: URL, volume: Float)? {
+        guard let line = voiceLines.last else { return nil }
+        return (line.url, line.volume)
+    }
 
     func prepare(urls: [URL]) async {
         prepared = urls
     }
 
-    func playOneShot(url: URL, volume: Float, rate: Float) {
-        oneShots.append(OneShot(url: url, volume: volume, rate: rate))
+    func playOneShot(url: URL, volume: Float) {
+        oneShots.append(OneShot(url: url, volume: volume))
     }
 
     func startLoop(_ channel: AudioLoop, url: URL, volume: Float, rate: Float) {
@@ -299,30 +449,50 @@ final class FakeAudioPlayback: AudioPlayback {
         volume: Float,
         completion: @escaping @MainActor @Sendable () -> Void
     ) {
-        voice = (url, volume)
-        voiceCompletion = completion
+        voiceLines.append(
+            VoiceLine(url: url, volume: volume, completion: completion)
+        )
     }
 
     func updateVoice(volume: Float) {
-        guard let voice else { return }
-        self.voice = (voice.url, volume)
+        guard !voiceLines.isEmpty else { return }
+        voiceLines[voiceLines.count - 1].volume = volume
     }
 
     func stopVoice() {
         voiceStops += 1
-        voice = nil
-        voiceCompletion = nil
+        voiceLines.removeAll()
     }
 
     func setMasterVolume(_ volume: Float) {
         masterVolume = volume
     }
 
-    /// Ends the current voice line the same way a finished buffer would.
+    /// Ends the newest voice line the same way a finished buffer would.
     func finishVoice() {
-        let completion = voiceCompletion
-        voiceCompletion = nil
-        voice = nil
-        completion?()
+        guard !voiceLines.isEmpty else { return }
+        voiceLines.removeLast().completion()
     }
+
+    /// Ends one specific line. Used to prove a stopped older line's completion
+    /// cannot un-duck music that a newer line still owns.
+    func finishVoice(at index: Int) {
+        guard voiceLines.indices.contains(index) else { return }
+        voiceLines.remove(at: index).completion()
+    }
+}
+
+@MainActor
+final class FakeAudioSession: AudioSessionActivating {
+    private(set) var activateCount = 0
+    var error: Error?
+
+    func activate() throws {
+        activateCount += 1
+        if let error { throw error }
+    }
+}
+
+enum TestAudioError: Error {
+    case activation
 }
