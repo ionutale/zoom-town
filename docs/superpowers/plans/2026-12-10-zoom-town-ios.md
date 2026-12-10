@@ -455,8 +455,9 @@ git commit -m "feat(ios): port car physics and assistance"
 **Interfaces:**
 
 - Produces: `struct RivalState { let lane: Float; let progress: Float; let speed: Float }`
-- Produces: `struct RivalAI { mutating func step(delta: Double, playerProgress: Float, track: TrackDef) -> [RivalState] }`
-- Produces: `struct BalloonField { var collected: Int; mutating func collect(lap: Int); func visible(on lap: Int) -> [Balloon] }`
+- Produces: `struct RivalBump { let rivalIndex: Int; let push: SIMD2<Float> }`
+- Produces: `struct RivalAI { var lastBump: RivalBump?; mutating func step(delta: Double, player: CarState, track: TrackDef) -> [RivalState] }`
+- Produces: `struct BalloonField { var collected: Int; mutating func collect(player: CarState, track: TrackDef) -> Balloon?; func visible(on lap: Int) -> [Balloon]; func visible() -> [Balloon]; mutating func setLap(_ lap: Int); mutating func reset() }`
 - Produces: `struct Balloon { let progress: Float; let lateral: Float; let lap: Int }`
 
 - [ ] **Step 1: Write the failing tests**
@@ -465,7 +466,7 @@ git commit -m "feat(ios): port car physics and assistance"
 @Test func threeRivalsFollowLanesAndRubberBand() {
     var ai = RivalAI()
     let track = TrackCatalog.def(for: .sunnyTown)
-    let rivals = ai.step(delta: 1.0 / 60.0, playerProgress: 0.2, track: track)
+    let rivals = ai.step(delta: 1.0 / 60.0, player: .neutral, track: track)
     #expect(rivals.count == 3)
     #expect(Set(rivals.map(\.lane)) == Set([-2.25, 0, 2.25]))
 }
@@ -484,7 +485,7 @@ Run focused tests; expected FAIL.
 
 - [ ] **Step 3: Implement the port**
 
-Rivals: lane offsets, speed multipliers 0.94/1.00/1.06, ±8% rubber band at 25 m, 2.6 m avoidance, soft bump 0.16 m with 0.6 s cooldown, never collect balloons. Balloons: five per lap at `0.06, 0.24, 0.42, 0.60, 0.78`, offsets `-1.4, 0, 1.4, 0, -1.4`, only the current lap is collectable. Copy values from `../src/lib/game/rivals.ts` and `balloons.ts`.
+Rivals: lane offsets, speed multipliers 0.94/1.00/1.06, ±8% rubber band at 25 m, 2.6 m avoidance, soft bump 0.16 m with 0.6 s cooldown, never collect balloons. Expose the bump as `lastBump`; Task 6 applies its push through the car guardrail. Balloons: five per lap at `0.06, 0.24, 0.42, 0.60, 0.78`, offsets `-1.4, 0, 1.4, 0, -1.4`, only the current lap is collectable. Copy values from `../src/lib/game/rivals.ts` and `balloons.ts`. The rubber-band direction follows the web code even though the web SPEC prose is stale.
 
 - [ ] **Step 4: Run to verify pass, then commit**
 
@@ -502,14 +503,17 @@ git commit -m "feat(ios): port rivals and balloons"
 **Files:**
 
 - Create: `ios/ZoomTown/Game/RacePhase.swift`, `RaceSession.swift`, `HUDState.swift`
+- Modify: `ios/ZoomTown/Game/CarPhysics.swift` (add the guardrail-clamped `nudge` used by `RivalBump`)
 - Test: `ios/ZoomTownTests/RaceSessionTests.swift`
 
 **Interfaces:**
 
 - Produces: `enum RacePhase { case attract, countdown, racing, paused, finished }`
 - Produces: `struct HUDState { var balloons: Int; var lap: Int; var boostCharges: Int; var speedKPH: Int; var autopilot: Bool; var rivals: [RivalDot]; var playerProgress: Float }`
-- Produces: `@MainActor @Observable final class RaceSession { var phase: RacePhase; var hud: HUDState; func start(track: TrackDef, car: CarID); func step(delta: Double); func pause(); func resume(); func finish(slot: Int, entitlement: Entitlement) -> RaceResult }`
+- Produces: `@MainActor @Observable final class RaceSession { var phase: RacePhase; var hud: HUDState; func start(track: TrackDef, car: CarID); func step(delta: Double); func pause(); func resume(); func finish(save: SaveData, slot: Int, entitlement: Entitlement) -> (result: RaceResult, save: SaveData) }`
 - Produces: `struct RaceResult { let stars: Int; let balloons: Int; let trophy: Bool; let recorded: Bool }`
+- Produces: `extension CarPhysics { mutating func nudge(_ push: SIMD2<Float>) }` applying the guardrail clamp.
+- Consumes: `RivalAI.lastBump`, `BalloonField.collect(player:track:)`, `BalloonField.setLap(_:)`, `SaveData.recordingResult(...)`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -526,7 +530,7 @@ Run focused tests; expected FAIL.
 
 - [ ] **Step 3: Implement the session**
 
-The phase machine starts at `attract`, countdown is 3-2-1-GO, racing runs until lap 3 crossing, paused freezes, finished emits one result. HUD publishes at about 20 Hz. `finish(slot:entitlement:)` computes stars from balloons, calls `recordingResult(stars:car:at:entitlement:slot:)`, exposes its `.trophy` and `.recorded` in `RaceResult`, and never lowers `bestStars`.
+The phase machine starts at `attract`, countdown is 3-2-1-GO, racing runs until lap 3 crossing, paused freezes, finished emits one result. HUD publishes at about 20 Hz. Each step runs `CarPhysics`, `RivalAI.step(delta:player:track:)`, applies `lastBump` through `CarPhysics.nudge`, then `BalloonField.collect(player:track:)` after setting the current lap. `finish(save:slot:entitlement:)` computes stars from balloons, calls `recordingResult(stars:car:at:entitlement:slot:)`, returns the updated save, exposes `.trophy` and `.recorded` in `RaceResult`, and never lowers `bestStars`. Empty/invalid slots return `recorded == false`.
 
 - [ ] **Step 4: Run to verify pass, then commit**
 
