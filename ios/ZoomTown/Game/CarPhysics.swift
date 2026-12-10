@@ -138,6 +138,11 @@ struct CarPhysics {
     private var safeHeading: Float = 0
     private var started = false
 
+    /// The circuit from the most recent step. `nudge` needs it to project the
+    /// shoved position back onto the road, and its signature cannot take a
+    /// track of its own.
+    private var lastTrack: TrackDef?
+
     private var idleTime: Double = 0
     private var straightTime: Double = 0
     private var stuckTime: Double = 0
@@ -157,6 +162,51 @@ struct CarPhysics {
         )
     }
 
+    /// Applies a rival's soft shove in world XZ, then lets the guardrail win.
+    ///
+    /// The car is moved by `push`, but a push that would put the car centre
+    /// past `TrackTuning.maxLateral` is slid back inside, exactly like the
+    /// guardrail in `step(delta:input:track:)`. Speed and boost are untouched,
+    /// so a bump can never cost the child a charge or slow the car. A no-op
+    /// until the first step has supplied the circuit.
+    mutating func nudge(_ push: SIMD2<Float>) {
+        guard push.x.isFinite, push.y.isFinite, let track = lastTrack else {
+            return
+        }
+
+        position.x += push.x
+        position.z += push.y
+
+        let near = track.spline.project(position)
+        state.onRail = false
+        if abs(near.lateral) > TrackTuning.maxLateral {
+            let sign: Float = near.lateral < 0 ? -1 : 1
+            let frame = track.spline.sample(at: near.progress)
+            position = frame.position
+                + frame.normal * (sign * TrackTuning.maxLateral)
+            state.onRail = true
+            let tangentHeading = Self.heading(of: frame.tangent)
+            state.heading += Self.shortestAngle(tangentHeading - state.heading)
+                * CarTuning.railSlideAlign
+        }
+
+        let final = track.spline.project(position)
+        state.progress = final.progress
+        state.lateral = Self.clampedLateral(final.lateral)
+        state.heading = Self.shortestAngle(state.heading)
+
+        if abs(final.lateral) > TrackTuning.maxLateral {
+            let frame = track.spline.sample(at: final.progress)
+            position = frame.position + frame.normal * state.lateral
+        }
+    }
+
+    /// Brings the car to rest at the finish. The pose stays where it crossed
+    /// the line; only the speed is authoritative enough to clear.
+    mutating func stop() {
+        state.speed = 0
+    }
+
     /// Advances the car by `delta` seconds. A non-finite or non-positive delta
     /// is a no-op; anything over 50 ms is clamped so a backgrounded app cannot
     /// teleport the car.
@@ -171,6 +221,7 @@ struct CarPhysics {
         }
 
         let dt = Float(min(delta, CarTuning.maxStep))
+        lastTrack = track
         startIfNeeded(track: track)
 
         state.boostCharges = min(max(state.boostCharges, 0), CarTuning.maxCharges)
