@@ -5,7 +5,7 @@ These rules apply to `ios/` and take precedence over the root web `AGENTS.md` fo
 ## Non-negotiables
 
 - **Native SwiftUI + RealityKit.** No WebView, Capacitor, SceneKit or browser fallback.
-- **Portrait iPhone only.** iOS 17.0 minimum, `TARGETED_DEVICE_FAMILY = 1`. No landscape layout, no iPad-native layout, no Mac Catalyst.
+- **Portrait iPhone only.** iOS 18.0 minimum, `TARGETED_DEVICE_FAMILY = 1`. No landscape layout, no iPad-native layout, no Mac Catalyst.
 - **Offline-first.** 1.0 has no custom backend, no multiplayer, no race codes and no WebSocket relay. Game Center and iCloud are optional Apple services; the game is fully playable without either.
 - **Free tier is exactly Sunny Town and Bear.** The Full unlock is a $2.99 non-consumable that opens all six tracks, all five cars, Snow Town and the polar bear snowplow. Family Sharing and Restore Purchases are required. No custom parental gate; rely on the standard StoreKit sheet and Ask to Buy.
 - **No ads, subscriptions, analytics, third-party SDKs, accounts, chat or user-generated content.**
@@ -35,6 +35,7 @@ These rules apply to `ios/` and take precedence over the root web `AGENTS.md` fo
 ## Never
 
 - Add a WebView, Capacitor, SceneKit or browser fallback.
+- Add ARView, an AR session or any augmented-reality host.
 - Add landscape, an iPad-native layout or Mac Catalyst.
 - Add a custom parental gate or a child-facing purchase nag.
 - Add ads, subscriptions, loot boxes, currency or accounts.
@@ -58,7 +59,7 @@ xcodegen generate
 xcodebuild test -project ZoomTown.xcodeproj -scheme ZoomTown \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
 xcodebuild test -project ZoomTown.xcodeproj -scheme ZoomTown \
-  -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5'
+  -destination 'platform=iOS Simulator,name=iPhone 16 Pro,OS=18.5'
 xcodebuild -project ZoomTown.xcodeproj -scheme ZoomTown \
   -configuration Release -destination 'generic/platform=iOS Simulator' build
 ./scripts/archive.sh --dry-run

@@ -1,7 +1,7 @@
 # Zoom Town — iOS v1 Specification
 
 **Status:** approved 2026-12-10
-**Platform:** iOS 17.0+, iPhone only, portrait
+**Platform:** iOS 18.0+, iPhone only, portrait
 **Audience:** ages 5–7
 **Source of truth:** this file for the native app. Shared game rules remain in `../docs/SPEC.md`; shared language in `../GLOSSARY.md`. Where this file differs, the delta is explicit.
 
@@ -24,7 +24,7 @@ Success means:
 ### 2.1 In scope for 1.0
 
 - Native SwiftUI app with a RealityKit 3D scene; no WebView, no Capacitor, no SceneKit.
-- Portrait iPhone layout, iOS 17.0 minimum; iPad runs the iPhone app in compatibility mode.
+- Portrait iPhone layout, iOS 18.0 minimum; iPad runs the iPhone app in compatibility mode.
 - Five web tracks: Sunny Town, Park Loop, Harbor Dash, Dino Valley, Candy Hills.
 - Four web cars and drivers: Bear, Bunny, Fox, Cat.
 - iOS-exclusive Snow Town track and polar bear snowplow car.
@@ -42,6 +42,7 @@ Success means:
 
 - Multiplayer, online races, race codes and any custom backend.
 - Android, web changes, a landscape layout, an iPad-native layout, Mac Catalyst.
+- Augmented reality, ARKit sessions or an ARView host.
 - Ads, subscriptions, loot boxes, currency, shops, accounts, chat or user-generated content.
 - Third-party analytics, crash SDKs or any third-party runtime dependency.
 - In-app web views, external links or a PWA install flow.
@@ -186,7 +187,7 @@ Settings, pause, Game Center status, iCloud status and the Full game entry are r
 
 - Swift 6 language mode with the Swift 6.4 toolchain (Xcode 27.2).
 - SwiftUI for all UI; RealityKit with `RealityView` for the 3D scene.
-- iOS 17.0 deployment target; iPhone only (`TARGETED_DEVICE_FAMILY = 1`); portrait.
+- iOS 18.0 deployment target; iPhone only (`TARGETED_DEVICE_FAMILY = 1`); portrait.
 - XcodeGen 2.46 generates `ZoomTown.xcodeproj` from `project.yml`.
 - No third-party runtime dependencies.
 - Audio via AVAudioEngine; persistence via Codable JSON; sync via `NSUbiquitousKeyValueStore`; services via GameKit and StoreKit 2.
@@ -214,7 +215,7 @@ ZoomTown/
 
 ### 6.3 Renderer
 
-- One `RealityView` owns the scene. SwiftUI owns menus, HUD and overlays.
+- One `RealityView` owns the scene. SwiftUI owns menus, HUD and overlays. RealityView is the only render host; there is no ARView or AR session.
 - Tracks and scenery are code-built meshes, matching the web's no-external-art rule.
 - Static geometry is merged per material into shared `MeshResource` values. Repeated props share meshes and materials. A render spike must measure real draw counts and frame time before the content is expanded.
 - No real-time shadows and no post-processing. Use flat/unlit or high-roughness materials, contact-shadow blobs and a sky dome or background colour.
@@ -318,7 +319,7 @@ iCloud uses `NSUbiquitousKeyValueStore` under `zoomtown.save.v1`:
 ### 6.10 Performance and quality bar
 
 - 60 fps on an iPhone 13/15-class device; stable 30 fps fallback; no frame spike over 50 ms on lap one.
-- Measure with Instruments on iPhone 15 (iOS 17.5) and iPhone 17 Pro (iOS 26.5); do not assume the web's draw-call budget transfers to RealityKit.
+- Measure with Instruments on iPhone 16 Pro (iOS 18.5) and iPhone 17 Pro (iOS 26.5); do not assume the web's draw-call budget transfers to RealityKit.
 - Cold start under 2 seconds on a mid-range device.
 - Memory stays within a comfortable budget for a 2.2 MB asset set plus generated meshes.
 - No console errors or unhandled rejections.
@@ -345,11 +346,11 @@ xcodebuild test \
   -scheme ZoomTown \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
 
-# iOS 17 floor check
+# iOS 18 floor check
 xcodebuild test \
   -project ZoomTown.xcodeproj \
   -scheme ZoomTown \
-  -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5'
+  -destination 'platform=iOS Simulator,name=iPhone 16 Pro,OS=18.5'
 
 # Export bundled audio, font and icon sources from the web repo
 ./scripts/export-assets.sh
@@ -450,7 +451,7 @@ struct StarRules {
 
 ### Device and services
 
-- iPhone 17 Pro (iOS 26.5) and iPhone 15 (iOS 17.5); iPhone SE for the small screen.
+- iPhone 17 Pro (iOS 26.5) and iPhone 16 Pro (iOS 18.5); iPhone SE for the small screen.
 - iPad compatibility launch: the app runs letterboxed; no iPad layout is promised.
 - Game Center sandbox: authenticate, report an achievement, submit a score, sign out and play offline.
 - iCloud: two simulators or devices with the same Apple ID; offline edit on one, merge on the other.
@@ -461,12 +462,12 @@ struct StarRules {
 
 ### Always
 
-- Keep the app portrait iPhone and iOS 17.
+- Keep the app portrait iPhone and iOS 18.
 - Keep the game playable offline without Game Center or iCloud.
 - Keep Italian and English in parity.
 - Keep all audio and art bundled; no runtime CDN.
 - Run unit and UI tests before claiming a task done.
-- Verify on the iOS 17 floor as well as the current simulator.
+- Verify on the iOS 18 floor as well as the current simulator.
 - Keep the web app, web spec and web deploy untouched.
 
 ### Ask first
@@ -490,7 +491,7 @@ struct StarRules {
 
 ## 12. Success criteria
 
-- The app builds and runs on iPhone 17 Pro (iOS 26.5) and iPhone 15 (iOS 17.5).
+- The app builds and runs on iPhone 17 Pro (iOS 26.5) and iPhone 16 Pro (iOS 18.5).
 - The full flow is playable from profile to three-lap race to results without reading.
 - The Free tier exposes exactly Sunny Town and Bear; everything else is locked.
 - The Full unlock purchases, restores and survives relaunch; refunds re-lock paid content.

@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- iOS 17.0 deployment; iPhone only (`TARGETED_DEVICE_FAMILY = 1`); portrait only.
+- iOS 18.0 deployment; iPhone only (`TARGETED_DEVICE_FAMILY = 1`); portrait only.
 - Bundle `com.aiu-media.zoomtown`; team `V3YLAFRD23` (confirm before signing).
 - Swift 6 language mode; strict concurrency; `@MainActor` UI and race state.
 - Free tier is exactly Sunny Town and Bear. Full unlock product is `com.aiu-media.zoomtown.full`, non-consumable, US base $2.99, Family Sharing on.
@@ -21,7 +21,7 @@
 - Italian default and English in parity; all copy in the String Catalog.
 - All art, audio and fonts bundled; no runtime CDN; no emoji.
 - Portrait iPhone, 64 pt touch targets, 60 fps on iPhone 13/15 class.
-- Run both simulator checks before claiming done: iPhone 17 Pro (iOS 26.5) and iPhone 15 (iOS 17.5).
+- Run both simulator checks before claiming done: iPhone 17 Pro (iOS 26.5) and iPhone 16 Pro (iOS 18.5).
 - Use `xcodegen` and `xcodebuild` in `ios/`; `pnpm` stays in the web repo.
 
 ## Review Focus
@@ -30,7 +30,7 @@
 - **iCloud merge with offline edits on two devices:** highest stars win, tutorial/trophy flags OR, newer selection wins, settings stay local, nothing is wiped.
 - **Free-tier gating leak:** every locked track, car and Snow Town entry is unreachable without the entitlement, and the results screen never nags the child.
 - **Corrupt or newer save:** the app boots without wiping stars or unlocked progress and falls back the selected car to Bear.
-- **RealityKit frame time on iPhone 15 and small screens:** 60 fps target, readable HUD, controls inside safe areas, no clipped boost or pause.
+- **RealityKit frame time on iPhone 16 Pro and small screens:** 60 fps target, readable HUD, controls inside safe areas, no clipped boost or pause.
 
 ## File Structure
 
@@ -158,7 +158,7 @@ ios/
 
 - [ ] **Step 1: Write `project.yml`**
 
-Target `ZoomTown` is an application, iOS 17.0, iPhone only, portrait, bundle `com.aiu-media.zoomtown`, team `V3YLAFRD23`, Swift 6 mode, strict concurrency complete, no third-party packages. Add `ZoomTownTests` and `ZoomTownUITests` targets. Debug uses `CODE_SIGNING_ALLOWED=NO`; Release uses automatic signing. Include the Game Center and iCloud entitlements, `PrivacyInfo.xcprivacy`, the audio folder and the Fredoka TTF as resources. `Info.plist` sets `CFBundleDisplayName` "Zoom Town", portrait orientation, `UIRequiresFullScreen`, `ITSAppUsesNonExemptEncryption=false`, and the launch background.
+Target `ZoomTown` is an application, iOS 18.0, iPhone only, portrait, bundle `com.aiu-media.zoomtown`, team `V3YLAFRD23`, Swift 6 mode, strict concurrency complete, no third-party packages. Add `ZoomTownTests` and `ZoomTownUITests` targets. Debug uses `CODE_SIGNING_ALLOWED=NO`; Release uses automatic signing. Include the Game Center and iCloud entitlements, `PrivacyInfo.xcprivacy`, the audio folder and the Fredoka TTF as resources. `Info.plist` sets `CFBundleDisplayName` "Zoom Town", portrait orientation, `UIRequiresFullScreen`, `ITSAppUsesNonExemptEncryption=false`, and the launch background.
 
 - [ ] **Step 2: Write the failing smoke tests**
 
@@ -582,11 +582,11 @@ Run focused test; expected FAIL.
 
 - [ ] **Step 3: Implement the spike scene**
 
-Build Sunny Town as generated meshes, one merged entity per material, plus a car entity, a sky dome or background and a chase camera. Use flat/high-roughness materials, no real-time shadows and no post-processing. Measure draw counts and frame time on iPhone 15 (iOS 17.5). If RealityKit cannot merge a detail cheaply, reduce repeated geometry and record the delta.
+Build Sunny Town as generated meshes, one merged entity per material, plus a car entity, a sky dome or background and a chase camera. Use flat/high-roughness materials, no real-time shadows and no post-processing. Use RealityView only; there is no ARView or AR fallback. Measure draw counts and frame time on iPhone 16 Pro (iOS 18.5). If RealityKit cannot merge a detail cheaply, reduce repeated geometry and record the delta.
 
 - [ ] **Step 4: Run the test and the manual check**
 
-Run focused test; expected PASS. Launch on iPhone 15 simulator; confirm the scene renders and the HUD-safe-area frame is correct. The 60 fps proof comes on a real device in Task 18; the simulator check is visual only. Commit:
+Run focused test; expected PASS. Launch on iPhone 16 Pro simulator; confirm the scene renders and the HUD-safe-area frame is correct. The 60 fps proof comes on a real device in Task 18; the simulator check is visual only. Commit:
 
 ```bash
 git add ios/ZoomTown/Render ios/ZoomTownTests/MeshBuilderTests.swift
@@ -1100,7 +1100,7 @@ xcodegen generate
 xcodebuild test -project ZoomTown.xcodeproj -scheme ZoomTown \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
 xcodebuild test -project ZoomTown.xcodeproj -scheme ZoomTown \
-  -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5'
+  -destination 'platform=iOS Simulator,name=iPhone 16 Pro,OS=18.5'
 xcodebuild -project ZoomTown.xcodeproj -scheme ZoomTown \
   -configuration Release -destination 'generic/platform=iOS Simulator' build
 ./scripts/archive.sh --dry-run
