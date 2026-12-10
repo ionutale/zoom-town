@@ -5,6 +5,7 @@ import SwiftUI
 /// countdown. It only reads `HUDState`; the session stays the single writer.
 struct RaceHUD: View {
     let hud: HUDState
+    let carID: CarID
     let phase: RacePhase
     let countdown: Int
     let boosting: Bool
@@ -22,15 +23,20 @@ struct RaceHUD: View {
             .padding(.horizontal, 16)
             .padding(.top, 8)
 
-            TrackRibbon(
-                playerProgress: hud.playerProgress,
-                rivals: hud.rivals
-            )
-            .frame(width: 44)
-            .padding(.top, 130)
-            .padding(.bottom, 250)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-            .padding(.trailing, 2)
+            GeometryReader { proxy in
+                let layout = TrackRibbonLayout(
+                    containerHeight: proxy.size.height,
+                    safeLeading: proxy.safeAreaInsets.leading
+                )
+                TrackRibbon(
+                    playerProgress: hud.playerProgress,
+                    rivals: hud.rivals,
+                    carID: carID
+                )
+                .frame(width: layout.width, height: layout.height)
+                .position(x: layout.centerX, y: layout.centerY)
+            }
+            .ignoresSafeArea()
             .allowsHitTesting(false)
 
             Speedometer(speedKPH: hud.speedKPH, boosting: boosting)

@@ -24,6 +24,15 @@ final class RaceControls {
         boostRequested = false
         return requested
     }
+
+    /// Drops any held direction. Every pause path and the resume path call
+    /// this, so a gesture cancelled by a system interruption cannot leave the
+    /// car pulling to one side or a steer button stuck down.
+    func releaseSteering() {
+        if steer != 0 {
+            steer = 0
+        }
+    }
 }
 
 /// The bottom controls: steer left and right in the corners with the boost
@@ -64,6 +73,11 @@ struct ControlPad: View {
         .padding(.horizontal, 22)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: enabled) { _, isEnabled in
+            if !isEnabled {
+                controls.releaseSteering()
+            }
+        }
     }
 
     private var chargeMeter: some View {
@@ -144,7 +158,12 @@ private struct HoldSteerButton: View {
     let enabled: Bool
     let controls: RaceControls
 
-    @State private var pressed = false
+    /// The visual press is derived from the shared control state rather than
+    /// local `@State`, so clearing the steer (pause, resume, a cancelled
+    /// gesture) also un-presses the button.
+    private var pressed: Bool {
+        controls.steer == direction
+    }
 
     var body: some View {
         Button(action: {}) {
@@ -167,8 +186,8 @@ private struct HoldSteerButton: View {
         .contentShape(Circle())
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
-                .onChanged { _ in setPressed(true) }
-                .onEnded { _ in setPressed(false) }
+                .onChanged { _ in press(true) }
+                .onEnded { _ in press(false) }
         )
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.6)
@@ -176,9 +195,8 @@ private struct HoldSteerButton: View {
         .accessibilityLabel(label)
     }
 
-    private func setPressed(_ value: Bool) {
+    private func press(_ down: Bool) {
         guard enabled else { return }
-        pressed = value
-        controls.steer = value ? direction : 0
+        controls.steer = down ? direction : 0
     }
 }

@@ -52,11 +52,12 @@ struct RaceView: View {
 
             RaceHUD(
                 hud: hud,
+                carID: session.carID,
                 phase: phase,
                 countdown: session.countdown,
                 boosting: driver.boosting,
                 onPause: {
-                    controls.steer = 0
+                    controls.releaseSteering()
                     session.pause()
                 }
             )
@@ -68,12 +69,16 @@ struct RaceView: View {
             )
 
             if phase == .paused {
-                PauseOverlay(onResume: { session.resume() })
+                PauseOverlay(onResume: {
+                    controls.releaseSteering()
+                    session.resume()
+                })
             }
         }
         .background(Tokens.sky)
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase != .active {
+                controls.releaseSteering()
                 session.pause()
             }
         }
