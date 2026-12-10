@@ -54,6 +54,18 @@ import Testing
         #expect(english != key(.profileName))
     }
 
+    /// The boost meter has a separate label and value. Its label must be plain
+    /// copy, never one of the `%d` templates used by `format()`.
+    @Test func boostChargeLabelHasNoRawPlaceholder() {
+        for lang in [Lang.it, .en] {
+            let label = L10n.key(.a11yBoostChargesLabel, lang: lang)
+            #expect(!label.isEmpty)
+            #expect(!label.contains("%"))
+            #expect(label != L10n.Key.a11yBoostChargesLabel.rawValue)
+        }
+        #expect(L10n.key(.a11yBoostChargesLabel, lang: .en) == "Boost charges")
+    }
+
     @Test func vehicleAndCircuitNamesComeFromTheSameCatalog() {
         #expect(L10n.carName(.bear, lang: .it) == "Orso")
         #expect(L10n.carName(.bear, lang: .en) == "Bear")

@@ -2512,6 +2512,22 @@
           }
         }
       }
+    },
+    "a11y.boostChargesLabel": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turbo disponibili"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boost charges"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -110,7 +110,8 @@ struct ControlPad: View {
                 .shadow(color: Tokens.shadow, radius: 0, x: 0, y: 2)
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.key(.a11yBoostCharges, lang: lang))
+        .accessibilityIdentifier("hud.boostCharges")
+        .accessibilityLabel(L10n.key(.a11yBoostChargesLabel, lang: lang))
         .accessibilityValue(
             L10n.format(.a11yCountValue, lang: lang, charges, maxCharges)
         )

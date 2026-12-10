@@ -221,7 +221,7 @@ struct GarageView: View {
                     .foregroundStyle(Tokens.inkSoft)
             }
             .padding(.horizontal, 14)
-            .frame(height: 56)
+            .frame(minHeight: 64)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(Tokens.cream.opacity(0.82))
@@ -229,7 +229,7 @@ struct GarageView: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
-        .frame(minHeight: 64)
+        .contentShape(Rectangle())
         .accessibilityIdentifier("unlock.fullGame")
         .accessibilityLabel(L10n.key(.fullGame, lang: lang))
         .accessibilityValue(L10n.key(.locked, lang: lang))

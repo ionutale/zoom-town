@@ -77,7 +77,7 @@ final class FlowTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["settings.open"].waitForExistence(timeout: 10))
         app.buttons["settings.open"].tap()
-        let advanced = app.switches["settings.advanced"]
+        let advanced = app.buttons["settings.advanced"]
         XCTAssertTrue(advanced.waitForExistence(timeout: 5))
         advanced.tap()
         app.buttons["settings.close"].tap()

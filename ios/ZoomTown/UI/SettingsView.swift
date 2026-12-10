@@ -100,54 +100,43 @@ struct SettingsView: View {
     // MARK: - Rows
 
     private var soundRow: some View {
-        settingsRow(
+        settingsToggleRow(
             icon: model.settings.sound ? "speaker.wave.2.fill" : "speaker.slash.fill",
             title: L10n.key(.sound, lang: lang),
-            identifier: "settings.sound.row"
+            isOn: model.settings.sound,
+            identifier: "settings.sound",
+            hint: L10n.key(.toggleSound, lang: lang)
         ) {
-            Toggle("", isOn: boolBinding(\.sound))
-                .labelsHidden()
-                .tint(Tokens.teal)
-                .frame(minWidth: 64, minHeight: 64)
-                .accessibilityIdentifier("settings.sound")
-                .accessibilityLabel(L10n.key(.sound, lang: lang))
-                .accessibilityHint(L10n.key(.toggleSound, lang: lang))
+            model.updateSettings { $0.sound.toggle() }
         }
     }
 
     private var musicRow: some View {
-        settingsRow(
-            icon: "music.note",
-            title: L10n.key(.music, lang: lang),
-            identifier: "settings.music.row"
-        ) {
-            Slider(value: doubleBinding(\.musicVolume), in: 0...1)
-                .tint(Tokens.teal)
-                .frame(width: 140, height: 64)
-                .accessibilityIdentifier("settings.music")
-                .accessibilityLabel(L10n.key(.musicVolume, lang: lang))
+        settingsRow(icon: "music.note", title: L10n.key(.music, lang: lang)) {
+            LargeHitSlider(
+                value: doubleBinding(\.musicVolume),
+                identifier: "settings.music",
+                label: L10n.key(.musicVolume, lang: lang)
+            )
+            .frame(width: 140, height: 64)
         }
     }
 
     private var effectsRow: some View {
-        settingsRow(
-            icon: "sparkles",
-            title: L10n.key(.effects, lang: lang),
-            identifier: "settings.effects.row"
-        ) {
-            Slider(value: doubleBinding(\.effectsVolume), in: 0...1)
-                .tint(Tokens.teal)
-                .frame(width: 140, height: 64)
-                .accessibilityIdentifier("settings.effects")
-                .accessibilityLabel(L10n.key(.effectsVolume, lang: lang))
+        settingsRow(icon: "sparkles", title: L10n.key(.effects, lang: lang)) {
+            LargeHitSlider(
+                value: doubleBinding(\.effectsVolume),
+                identifier: "settings.effects",
+                label: L10n.key(.effectsVolume, lang: lang)
+            )
+            .frame(width: 140, height: 64)
         }
     }
 
     private var languageRow: some View {
         settingsRow(
             icon: "character.book.closed.fill",
-            title: L10n.key(.language, lang: lang),
-            identifier: "settings.language.row"
+            title: L10n.key(.language, lang: lang)
         ) {
             HStack(spacing: 4) {
                 languagePill(.it, label: "IT")
@@ -187,34 +176,26 @@ struct SettingsView: View {
     }
 
     private var motionRow: some View {
-        settingsRow(
+        settingsToggleRow(
             icon: "figure.walk.motion",
             title: L10n.key(.calmCamera, lang: lang),
-            identifier: "settings.reducedMotion.row"
+            isOn: model.settings.reducedMotion,
+            identifier: "settings.reducedMotion",
+            hint: L10n.key(.toggleMotion, lang: lang)
         ) {
-            Toggle("", isOn: boolBinding(\.reducedMotion))
-                .labelsHidden()
-                .tint(Tokens.teal)
-                .frame(minWidth: 64, minHeight: 64)
-                .accessibilityIdentifier("settings.reducedMotion")
-                .accessibilityLabel(L10n.key(.calmCamera, lang: lang))
-                .accessibilityHint(L10n.key(.toggleMotion, lang: lang))
+            model.updateSettings { $0.reducedMotion.toggle() }
         }
     }
 
     private var advancedRow: some View {
-        settingsRow(
+        settingsToggleRow(
             icon: "hand.draw.fill",
             title: L10n.key(.advancedDriving, lang: lang),
-            identifier: "settings.advanced.row"
+            isOn: model.settings.advancedDriving,
+            identifier: "settings.advanced",
+            hint: L10n.key(.toggleAdvanced, lang: lang)
         ) {
-            Toggle("", isOn: boolBinding(\.advancedDriving))
-                .labelsHidden()
-                .tint(Tokens.teal)
-                .frame(minWidth: 64, minHeight: 64)
-                .accessibilityIdentifier("settings.advanced")
-                .accessibilityLabel(L10n.key(.advancedDriving, lang: lang))
-                .accessibilityHint(L10n.key(.toggleAdvanced, lang: lang))
+            model.updateSettings { $0.advancedDriving.toggle() }
         }
     }
 
@@ -401,7 +382,6 @@ struct SettingsView: View {
     private func settingsRow<Control: View>(
         icon: String,
         title: String,
-        identifier: String,
         @ViewBuilder control: () -> Control
     ) -> some View {
         HStack(spacing: 12) {
@@ -419,24 +399,61 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 66)
-        .contentShape(Rectangle())
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Tokens.cream.opacity(0.9))
         )
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(identifier)
     }
 
-    private func boolBinding(_ keyPath: WritableKeyPath<Settings, Bool>) -> Binding<Bool> {
-        Binding(
-            get: { model.settings[keyPath: keyPath] },
-            set: { value in
-                guard model.settings[keyPath: keyPath] != value else { return }
-                Haptics.light()
-                model.updateSettings { $0[keyPath: keyPath] = value }
+    /// A whole-row switch. The 66 pt row is the button, so the activation
+    /// region is far larger than a native switch while the visual keeps the
+    /// familiar track-and-thumb shape. Tapping anywhere on the row toggles.
+    private func settingsToggleRow(
+        icon: String,
+        title: String,
+        isOn: Bool,
+        identifier: String,
+        hint: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            Haptics.light()
+            action()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Tokens.ink)
+                    .frame(width: 38, height: 38)
+
+                Text(title)
+                    .font(Theme.Typography.heading(18))
+                    .foregroundStyle(Tokens.ink)
+
+                Spacer(minLength: 8)
+
+                SettingsSwitchMark(
+                    isOn: isOn,
+                    calm: model.settings.reducedMotion
+                )
             }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 66)
+            .contentShape(Rectangle())
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Tokens.cream.opacity(0.9))
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+        .accessibilityLabel(title)
+        .accessibilityValue(
+            isOn
+                ? L10n.key(.onState, lang: lang)
+                : L10n.key(.offState, lang: lang)
         )
+        .accessibilityHint(hint)
     }
 
     private func doubleBinding(_ keyPath: WritableKeyPath<Settings, Double>) -> Binding<Double> {
@@ -446,6 +463,28 @@ struct SettingsView: View {
                 model.updateSettings { $0[keyPath: keyPath] = value }
             }
         )
+    }
+}
+
+/// The visual half of `settingsToggleRow`. The whole row is the button, so the
+/// mark itself is decorative and never a separate accessibility element.
+private struct SettingsSwitchMark: View {
+    let isOn: Bool
+    let calm: Bool
+
+    var body: some View {
+        Capsule()
+            .fill(isOn ? Tokens.teal : Tokens.ink.opacity(0.22))
+            .frame(width: 51, height: 31)
+            .overlay(alignment: isOn ? .trailing : .leading) {
+                Circle()
+                    .fill(Tokens.white)
+                    .frame(width: 27, height: 27)
+                    .padding(2)
+                    .shadow(color: Tokens.shadow, radius: 0, x: 0, y: 2)
+            }
+            .animation(calm ? nil : .easeOut(duration: 0.15), value: isOn)
+            .accessibilityHidden(true)
     }
 }
 

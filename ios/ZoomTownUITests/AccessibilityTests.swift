@@ -59,7 +59,7 @@ final class AccessibilityTests: XCTestCase {
             app,
             ids: [
                 "hud.pause", "hud.boost", "hud.steerLeft", "hud.steerRight",
-                "hud.balloons", "hud.lap", "hud.speed"
+                "hud.balloons", "hud.lap", "hud.speed", "hud.boostCharges"
             ]
         )
     }
@@ -71,10 +71,11 @@ final class AccessibilityTests: XCTestCase {
 
         app.buttons["settings.open"].tap()
         XCTAssertTrue(app.staticTexts["settings.title"].waitForExistence(timeout: 5))
+        // Measure the concrete controls, not their row containers: the custom
+        // row buttons and the wrapped UIKit sliders are the real targets.
         for id in [
-            "settings.close", "settings.sound.row", "settings.music.row",
-            "settings.effects.row", "settings.reducedMotion.row",
-            "settings.advanced.row", "settings.language.row",
+            "settings.close", "settings.sound", "settings.music",
+            "settings.effects", "settings.reducedMotion", "settings.advanced",
             "settings.fullGame", "settings.restore", "settings.gameCenter",
             "settings.lang.it", "settings.lang.en"
         ] {
@@ -85,10 +86,47 @@ final class AccessibilityTests: XCTestCase {
         XCTAssertTrue(app.buttons["profile.star"].waitForExistence(timeout: 5))
         app.buttons["profile.star"].tap()
         XCTAssertTrue(app.buttons["garage.go"].waitForExistence(timeout: 5))
+        assertTarget(app.buttons["unlock.fullGame"], id: "unlock.fullGame")
         app.buttons["garage.go"].tap()
         XCTAssertTrue(app.otherElements["tutorial.root"].waitForExistence(timeout: 10))
         assertTarget(app.buttons["tutorial.next"], id: "tutorial.next")
         assertTarget(app.buttons["tutorial.skip"], id: "tutorial.skip")
+    }
+
+    /// The whole settings row is the control, so a tap away from the visual
+    /// switch changes the setting. This is the 64 pt activation region, not
+    /// just a larger frame around a native switch.
+    func testTappingASettingsRowTogglesTheSetting() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["settings.open"].waitForExistence(timeout: 10))
+        app.buttons["settings.open"].tap()
+
+        let sound = app.buttons["settings.sound"]
+        XCTAssertTrue(sound.waitForExistence(timeout: 5))
+        let before = sound.value as? String
+        XCTAssertEqual(before, "Attivo")
+        sound.tap()
+        XCTAssertEqual(sound.value as? String, "Disattivo")
+    }
+
+    /// The boost charge meter is a label plus a separate value; its label must
+    /// never leak the `%d` placeholder used by a formatted count elsewhere.
+    func testBoostChargeLabelHasNoRawPlaceholder() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["profile.star"].waitForExistence(timeout: 10))
+        app.buttons["profile.star"].tap()
+        XCTAssertTrue(app.buttons["garage.go"].waitForExistence(timeout: 10))
+        app.buttons["garage.go"].tap()
+        XCTAssertTrue(app.otherElements["tutorial.root"].waitForExistence(timeout: 10))
+        app.buttons["tutorial.skip"].tap()
+
+        XCTAssertTrue(app.buttons["hud.boost"].waitForExistence(timeout: 10))
+        let meter = app.descendants(matching: .any)
+            .matching(identifier: "hud.boostCharges")
+            .firstMatch
+        XCTAssertTrue(meter.waitForExistence(timeout: 5))
+        XCTAssertFalse(meter.label.isEmpty)
+        XCTAssertFalse(meter.label.contains("%"), "Raw placeholder in \(meter.label)")
     }
 
     /// The language switch is live: the title and every row label change
@@ -101,17 +139,17 @@ final class AccessibilityTests: XCTestCase {
         let title = app.staticTexts["settings.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertEqual(title.label, "Impostazioni")
-        XCTAssertEqual(app.switches["settings.sound"].label, "Suono")
+        XCTAssertEqual(app.buttons["settings.sound"].label, "Suono")
         XCTAssertEqual(app.buttons["settings.lang.it"].value as? String, "Selezionato")
 
         app.buttons["settings.lang.en"].tap()
         XCTAssertEqual(title.label, "Settings")
-        XCTAssertEqual(app.switches["settings.sound"].label, "Sound")
+        XCTAssertEqual(app.buttons["settings.sound"].label, "Sound")
         XCTAssertEqual(app.buttons["settings.lang.en"].value as? String, "Selected")
 
         app.buttons["settings.lang.it"].tap()
         XCTAssertEqual(title.label, "Impostazioni")
-        XCTAssertEqual(app.switches["settings.sound"].label, "Suono")
+        XCTAssertEqual(app.buttons["settings.sound"].label, "Suono")
     }
 
     /// Reset is a real button with a spoken label, a spoken hold hint and a

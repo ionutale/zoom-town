@@ -79,6 +79,7 @@ enum L10n {
         case a11yBalloons = "a11y.balloons"
         case a11yLap = "a11y.lap"
         case a11yBoostCharges = "a11y.boostCharges"
+        case a11yBoostChargesLabel = "a11y.boostChargesLabel"
         case a11yStars = "a11y.stars"
         case a11yStarsValue = "a11y.starsValue"
         case a11yBalloonTally = "a11y.balloonTally"
