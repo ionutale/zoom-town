@@ -1,11 +1,12 @@
 import RealityKit
-import SwiftUI
 import UIKit
 import simd
 
-/// Builds the whole spike scene: Sunny Town, the player's car, the sky, two
-/// directional lights and a chase camera. The returned entity is what the
-/// debug host adds to its `RealityView`.
+/// Builds the whole race scene: Sunny Town, the player's car, the rival grid,
+/// the balloons, the sky, two directional lights and a chase camera. The
+/// returned entity is what `RaceView` adds to its `RealityView`; the race
+/// driver then moves the car, rivals and balloons from `RaceSession` every
+/// frame.
 @MainActor
 func makeRaceScene(track: TrackDef, car: CarID) -> Entity {
     let root = Entity()
@@ -23,11 +24,95 @@ func makeRaceScene(track: TrackDef, car: CarID) -> Entity {
     )
     root.addChild(carEntity)
 
+    root.addChild(makeRivals(track))
+    root.addChild(makeBalloons(track))
+
     root.addChild(makeLights())
     root.addChild(makeCamera(start: start))
 
     return root
 }
+
+// MARK: - Rivals and balloons
+
+/// The three rival cars on their starting grid. Names are `Rival0...2`, in
+/// `RivalAI` lane order, so the race driver can update them by index.
+@MainActor
+private func makeRivals(_ track: TrackDef) -> Entity {
+    let container = Entity()
+    container.name = "Rivals"
+
+    let pilots: [CarID] = [.bunny, .fox, .cat]
+    for (index, pilot) in pilots.enumerated() {
+        let entity = CarScene.makeCar(pilot)
+        entity.name = "Rival\(index)"
+
+        let progress = TrackSpline.wrap(
+            RivalTuning.startGaps[index] / track.length
+        )
+        let frame = track.spline.sample(at: progress)
+        entity.position = frame.position
+            + frame.normal * RivalTuning.lanes[index]
+        entity.orientation = simd_quatf(
+            angle: Float(atan2(frame.tangent.x, frame.tangent.z)),
+            axis: [0, 1, 0]
+        )
+        container.addChild(entity)
+    }
+
+    return container
+}
+
+/// One balloon entity per race balloon, named `Balloon0...14` in the same
+/// lap-major order as `BalloonField.all`. The driver hides collected ones.
+@MainActor
+private func makeBalloons(_ track: TrackDef) -> Entity {
+    let container = Entity()
+    container.name = "Balloons"
+
+    let colors: [SIMD4<Float>] = [
+        RenderPalette.red,
+        RenderPalette.blue,
+        RenderPalette.yellow
+    ]
+
+    for (index, balloon) in BalloonField.all.enumerated() {
+        let color = colors[balloon.lap % colors.count]
+        let parts: [MeshPart] = [
+            MeshPart.sphere(
+                radius: 0.42,
+                segments: 10,
+                rings: 6,
+                color: color
+            )
+            .translated(by: [0, 1.65, 0]),
+            MeshPart.sphere(
+                radius: 0.14,
+                segments: 8,
+                rings: 5,
+                color: RenderPalette.cream
+            )
+            .translated(by: [0, 1.15, 0]),
+            MeshPart.box(
+                size: [0.035, 0.62, 0.035],
+                color: RenderPalette.inkSoft
+            )
+            .translated(by: [0, 0.82, 0])
+        ]
+        let entity = MeshBuilder.makeEntity(
+            name: "Balloon\(index)",
+            parts: parts,
+            palette: .toyTown
+        )
+        let frame = track.spline.sample(at: balloon.progress)
+        entity.position = frame.position + frame.normal * balloon.lateral
+        container.addChild(entity)
+    }
+
+    return container
+}
+
+// MARK: - Camera and lights
 
 @MainActor
 private func makeCamera(start: TrackSample) -> PerspectiveCamera {
@@ -40,7 +125,8 @@ private func makeCamera(start: TrackSample) -> PerspectiveCamera {
     camera.camera = PerspectiveCameraComponent(
         near: 0.1,
         far: 600,
-        fieldOfViewInDegrees: 68
+        fieldOfViewInDegrees: 68,
+        fieldOfViewOrientation: .vertical
     )
     camera.look(at: target, from: eye, relativeTo: nil)
     return camera
@@ -76,8 +162,8 @@ private func makeLights() -> Entity {
 
 // MARK: - Diagnostics
 
-/// A cheap draw-call proxy for the spike report: RealityKit renders roughly one
-/// draw per mesh part, and one mesh part is generated per material slot.
+/// A cheap draw-call proxy for the render report: RealityKit renders roughly
+/// one draw per mesh part, and one mesh part is generated per material slot.
 struct RenderStats: Equatable, Sendable {
     var entities = 0
     var modelEntities = 0
@@ -110,85 +196,3 @@ struct RenderStats: Equatable, Sendable {
         return stats
     }
 }
-
-// MARK: - Debug host
-
-/// Minimal SwiftUI host for the render spike. It is the only new UI: no race
-/// HUD, menus or overlays. `RealityView` is the only render host; the scene's
-/// `PerspectiveCamera` supplies the chase pose and 68° FOV on every device.
-struct RealitySceneView: View {
-    let track: TrackDef
-    let car: CarID
-
-    var body: some View {
-        RealityView { content in
-            let root = makeRaceScene(track: track, car: car)
-            content.add(root)
-            #if DEBUG
-            print("[Render] \(RenderStats.measure(root).summary)")
-            if measuresFrames {
-                let meter = FrameMeter()
-                _ = content.subscribe(to: SceneEvents.Update.self) { _ in
-                    if let report = meter.tick() {
-                        print("[Render] \(report)")
-                    }
-                }
-            }
-            #endif
-        }
-        .ignoresSafeArea()
-        .accessibilityIdentifier("ZoomTown.DebugScene")
-    }
-
-    private var measuresFrames: Bool {
-        #if DEBUG
-        return ProcessInfo.processInfo.arguments.contains("-measure-render")
-        #else
-        return false
-        #endif
-    }
-}
-
-#if DEBUG
-/// Measures the render loop rather than the display refresh: `SceneEvents.Update`
-/// fires once per rendered frame in a continuously-rendering `RealityView`.
-private final class FrameMeter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var last: CFTimeInterval = 0
-    private var intervals: [Double] = []
-    private var warmup = 30
-    private var reported = false
-    private let sampleCount = 600
-
-    /// Returns a one-line report once, after `sampleCount` steady-state frames.
-    func tick() -> String? {
-        lock.lock()
-        defer { lock.unlock() }
-
-        let now = CACurrentMediaTime()
-        defer { last = now }
-        guard last > 0 else { return nil }
-        guard reported == false else { return nil }
-        guard warmup == 0 else {
-            warmup -= 1
-            return nil
-        }
-        intervals.append(now - last)
-        guard intervals.count >= sampleCount else { return nil }
-        reported = true
-
-        let sorted = intervals.sorted()
-        let mean = sorted.reduce(0, +) / Double(sorted.count)
-        let p95 = sorted[Int(Double(sorted.count) * 0.95)]
-        let maximum = sorted.last ?? 0
-        return String(
-            format: "frames=%d avgFPS=%.1f meanMs=%.2f p95Ms=%.2f maxMs=%.2f",
-            sorted.count,
-            1 / mean,
-            mean * 1000,
-            p95 * 1000,
-            maximum * 1000
-        )
-    }
-}
-#endif

@@ -1,0 +1,282 @@
+import Observation
+import RealityKit
+import SwiftUI
+
+/// The live race screen: one `RealityView` for the 3D world and SwiftUI for the
+/// HUD and controls. `SceneEvents.Update` is the only clock; it sets the
+/// session input, steps the race and then moves the car, rivals, balloons and
+/// chase camera from the fresh `RaceSession` state.
+@MainActor
+struct RaceView: View {
+    let session: RaceSession
+
+    @State private var controls = RaceControls()
+    @State private var driver = RaceSceneDriver()
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(session: RaceSession) {
+        self.session = session
+    }
+
+    private var track: TrackDef {
+        session.track ?? TrackCatalog.def(for: .sunnyTown)
+    }
+
+    var body: some View {
+        let hud = session.hud
+        let phase = session.phase
+
+        ZStack {
+            RealityView { content in
+                let root = driver.attach(
+                    session: session,
+                    track: track,
+                    controls: controls
+                )
+                content.add(root)
+
+                #if DEBUG
+                print("[Race] \(RenderStats.measure(root).summary)")
+                #endif
+
+                let subscription = content.subscribe(
+                    to: SceneEvents.Update.self
+                ) { event in
+                    MainActor.assumeIsolated {
+                        driver.tick(delta: event.deltaTime)
+                    }
+                }
+                driver.hold(subscription: subscription)
+            }
+            .ignoresSafeArea()
+
+            RaceHUD(
+                hud: hud,
+                phase: phase,
+                countdown: session.countdown,
+                boosting: driver.boosting,
+                onPause: {
+                    controls.steer = 0
+                    session.pause()
+                }
+            )
+
+            ControlPad(
+                controls: controls,
+                charges: hud.boostCharges,
+                enabled: phase == .racing
+            )
+
+            if phase == .paused {
+                PauseOverlay(onResume: { session.resume() })
+            }
+        }
+        .background(Tokens.sky)
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase != .active {
+                session.pause()
+            }
+        }
+        .onDisappear {
+            driver.stop()
+        }
+    }
+}
+
+// MARK: - Scene driver
+
+/// Owns the scene entities and the per-frame wiring between `RaceSession` and
+/// RealityKit. The update subscription and the view both hold it; `stop()`
+/// cancels the subscription when the race screen goes away.
+@MainActor
+@Observable
+final class RaceSceneDriver {
+    /// Whether a boost is currently active, mirrored for the HUD without
+    /// re-reading the physics on every SwiftUI body pass.
+    private(set) var boosting = false
+
+    @ObservationIgnored private var session: RaceSession?
+    @ObservationIgnored private var track: TrackDef?
+    @ObservationIgnored private var controls: RaceControls?
+    @ObservationIgnored private var root: Entity?
+    @ObservationIgnored private var carEntity: Entity?
+    @ObservationIgnored private var cameraEntity: PerspectiveCamera?
+    @ObservationIgnored private var rivalEntities: [Entity] = []
+    @ObservationIgnored private var balloonEntities: [Entity] = []
+    @ObservationIgnored private var rig: CameraRig?
+    @ObservationIgnored private var subscription: EventSubscription?
+
+    @ObservationIgnored private var cameraYaw: Float = 0
+    @ObservationIgnored private var cameraFOV: Float = CameraRig.baseFOV
+
+    /// Builds the scene once and returns it to the `RealityView`.
+    func attach(
+        session: RaceSession,
+        track: TrackDef,
+        controls: RaceControls
+    ) -> Entity {
+        if let root {
+            return root
+        }
+
+        if session.phase == .attract {
+            session.start(track: track, car: session.carID)
+        }
+
+        let scene = makeRaceScene(track: track, car: session.carID)
+        self.session = session
+        self.track = track
+        self.controls = controls
+        self.root = scene
+        self.rig = CameraRig(track: track)
+        self.carEntity = scene.findEntity(named: "Car")
+        self.cameraEntity = scene.findEntity(named: "RaceCamera") as? PerspectiveCamera
+        self.rivalEntities = (0..<RivalTuning.lanes.count).compactMap {
+            scene.findEntity(named: "Rival\($0)")
+        }
+        self.balloonEntities = (0..<StarRules.totalBalloons).compactMap {
+            scene.findEntity(named: "Balloon\($0)")
+        }
+        self.cameraYaw = session.carState.heading
+
+        updateScene(delta: 0)
+        return scene
+    }
+
+    /// Retains the update subscription for as long as the view exists.
+    func hold(subscription: EventSubscription) {
+        self.subscription = subscription
+    }
+
+    func stop() {
+        subscription?.cancel()
+        subscription = nil
+    }
+
+    /// One frame: apply the child's controls, advance the race, then render the
+    /// new state. Delta is clamped to the physics limit so a backgrounded app
+    /// cannot teleport the car.
+    func tick(delta: Double) {
+        guard let session, let controls else { return }
+        let dt = Float(min(max(delta, 0), CarTuning.maxStep))
+
+        session.input = CarInput(
+            steer: controls.steer,
+            boost: controls.consumeBoost()
+        )
+        session.step(delta: Double(dt))
+        updateScene(delta: dt)
+    }
+
+    // MARK: - Rendering
+
+    private func updateScene(delta: Float) {
+        guard let session, let track else { return }
+        let state = session.carState
+
+        if let carEntity {
+            let frame = track.spline.sample(at: state.progress)
+            carEntity.position = frame.position + frame.normal * state.lateral
+            carEntity.orientation = simd_quatf(
+                angle: state.heading,
+                axis: [0, 1, 0]
+            )
+        }
+
+        for (index, rival) in session.rivals.enumerated()
+        where index < rivalEntities.count {
+            let frame = track.spline.sample(at: rival.progress)
+            let entity = rivalEntities[index]
+            entity.position = frame.position + frame.normal * rival.lane
+            entity.orientation = simd_quatf(
+                angle: Float(atan2(frame.tangent.x, frame.tangent.z)),
+                axis: [0, 1, 0]
+            )
+        }
+
+        let visible = session.visibleBalloons
+        for (index, balloon) in BalloonField.all.enumerated()
+        where index < balloonEntities.count {
+            balloonEntities[index].isEnabled = visible.contains(balloon)
+        }
+
+        let activeBoost = state.boostRemaining > 0
+        if boosting != activeBoost {
+            boosting = activeBoost
+        }
+
+        updateCamera(car: state, delta: delta)
+    }
+
+    private func updateCamera(car: CarState, delta: Float) {
+        guard let cameraEntity, let rig else { return }
+
+        // The web eases the chase yaw with a 0.18 s time constant.
+        cameraYaw += CameraRig.shortestAngle(car.heading - cameraYaw)
+            * CameraRig.yawEaseAlpha(delta: delta)
+
+        var eased = car
+        eased.heading = cameraYaw
+        let pose = rig.transform(
+            car: eased,
+            speed: car.speed,
+            boost: car.boostRemaining > 0,
+            calm: false
+        )
+
+        // The web eases FOV at 4/s; a first frame applies it immediately.
+        let fovAlpha: Float = delta > 0 ? min(1, delta * 4) : 1
+        cameraFOV += (pose.fov - cameraFOV) * fovAlpha
+
+        cameraEntity.position = pose.position
+        cameraEntity.look(at: pose.target, from: pose.position, relativeTo: nil)
+        if var lens = cameraEntity.components[PerspectiveCameraComponent.self] {
+            lens.fieldOfViewInDegrees = cameraFOV
+            lens.fieldOfViewOrientation = .vertical
+            cameraEntity.components[PerspectiveCameraComponent.self] = lens
+        }
+    }
+}
+
+// MARK: - Pause
+
+/// The minimal pause overlay for this task: pause the race and offer Resume.
+/// Task 10 replaces it with the full pause menu.
+private struct PauseOverlay: View {
+    let onResume: () -> Void
+
+    var body: some View {
+        ZStack {
+            Tokens.ink.opacity(0.42)
+                .ignoresSafeArea()
+
+            VStack(spacing: 22) {
+                Text("Paused")
+                    .font(Theme.Typography.title(34))
+                    .foregroundStyle(Tokens.ink)
+
+                Button(action: onResume) {
+                    Text("Resume")
+                        .font(Theme.Typography.heading(22))
+                        .foregroundStyle(Tokens.cream)
+                        .padding(.horizontal, 34)
+                        .frame(minWidth: 160, minHeight: 64)
+                        .background(
+                            Capsule()
+                                .fill(Tokens.blue)
+                                .shadow(color: Tokens.shadow, radius: 0, x: 0, y: 4)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pause.resume")
+                .accessibilityLabel("Resume")
+            }
+            .padding(30)
+            .background(
+                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                    .fill(Tokens.cream)
+                    .shadow(color: Tokens.shadow, radius: 12, x: 0, y: 6)
+            )
+        }
+    }
+}
