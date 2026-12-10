@@ -3,6 +3,11 @@
 enum TrackTuning {
     static let width: Float = 8
     static let carWidth: Float = 1.4
+
+    /// The furthest a car's centre can sit from the centreline. The web keeps
+    /// 0.9 m for the car body, so the car centre stops inside the spline's
+    /// geometric half-width. `TrackSpline.clamp` stays the generic helper.
+    static let maxLateral: Float = width / 2 - 0.9
 }
 
 /// Theme id copied from the web's `ThemeId`. Render tasks map it to a palette.

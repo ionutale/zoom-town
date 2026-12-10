@@ -209,13 +209,13 @@ struct CarPhysics {
 
         let near = track.spline.project(position)
         state.onRail = false
-        if abs(near.lateral) > track.width / 2 {
+        if abs(near.lateral) > TrackTuning.maxLateral {
             let sign: Float = near.lateral < 0 ? -1 : 1
             let nearFrame = track.spline.sample(at: near.progress)
             // Keep the along-track component; only remove the sideways
             // overshoot so the car slides along the rail instead of pinning.
             position = nearFrame.position
-                + nearFrame.normal * (sign * track.width / 2)
+                + nearFrame.normal * (sign * TrackTuning.maxLateral)
             state.onRail = true
             state.heading += Self.shortestAngle(tangentHeading - state.heading)
                 * CarTuning.railSlideAlign
@@ -233,7 +233,6 @@ struct CarPhysics {
 
         let recovered = updateRecovery(
             dt: dt,
-            track: track,
             after: after,
             afterFrame: afterFrame
         )
@@ -245,10 +244,10 @@ struct CarPhysics {
         // Publish the projected view of the authoritative world position.
         let final = track.spline.project(position)
         state.progress = final.progress
-        state.lateral = track.spline.clamp(final.lateral)
+        state.lateral = Self.clampedLateral(final.lateral)
         state.heading = Self.shortestAngle(state.heading)
 
-        if abs(final.lateral) > track.width / 2 {
+        if abs(final.lateral) > TrackTuning.maxLateral {
             let frame = track.spline.sample(at: final.progress)
             position = frame.position + frame.normal * state.lateral
         }
@@ -321,7 +320,6 @@ struct CarPhysics {
     /// when the car was recovered this step.
     private mutating func updateRecovery(
         dt: Float,
-        track: TrackDef,
         after: TrackProjection,
         afterFrame: TrackSample
     ) -> Bool {
@@ -342,7 +340,7 @@ struct CarPhysics {
 
         safeTimer += Double(dt)
         if safeTimer > CarTuning.safeSampleSeconds,
-           abs(after.lateral) < track.width / 2 - CarTuning.safeMargin,
+           abs(after.lateral) < TrackTuning.maxLateral - CarTuning.safeMargin,
            forwardDot > CarTuning.safeForwardDot {
             safePosition = position
             safeHeading = state.heading
@@ -371,11 +369,17 @@ struct CarPhysics {
         guard !started else { return }
         let frame = track.spline.sample(at: state.progress)
         position = frame.position
-            + frame.normal * track.spline.clamp(state.lateral)
+            + frame.normal * Self.clampedLateral(state.lateral)
         state.heading = Self.heading(of: frame.tangent)
         safePosition = position
         safeHeading = state.heading
         started = true
+    }
+
+    /// The car centre stops at the web's `maxLateral`, not the spline's
+    /// geometric half-width.
+    private static func clampedLateral(_ lateral: Float) -> Float {
+        min(max(lateral, -TrackTuning.maxLateral), TrackTuning.maxLateral)
     }
 
     /// The 6 px dead zone, normalized: inside it the car goes straight, and

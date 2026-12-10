@@ -86,20 +86,31 @@ import Testing
         #expect(abs(car.state.speed - CarTuning.cruise) < 0.01)
     }
 
-    @Test func railClampKeepsLateralInsideHalfWidth() {
+    @Test func railClampKeepsCarCentreInsideMaxLateral() {
         var car = straightCar()
         let track = straightTrack
         for _ in 0..<60 { _ = car.step(delta: step, input: .neutral, track: track) }
 
         var touchedRail = false
+        var maxLateralSeen: Float = 0
         for _ in 0..<180 {
             let result = car.step(delta: step, input: CarInput(steer: 1), track: track)
             touchedRail = touchedRail || result.railContact
-            #expect(abs(car.state.lateral) <= track.width / 2 + 0.001)
+            maxLateralSeen = max(maxLateralSeen, abs(car.state.lateral))
+            #expect(abs(car.state.lateral) <= TrackTuning.maxLateral + 0.001)
         }
 
         #expect(touchedRail)
+        #expect(maxLateralSeen > TrackTuning.maxLateral - 0.05)
         #expect(car.state.speed <= CarTuning.cruise * 0.9 + 0.2)
+    }
+
+    @Test func carCentreLimitMatchesTheWeb() {
+        #expect(abs(TrackTuning.maxLateral - 3.1) < 0.0001)
+        #expect(abs(TrackTuning.maxLateral - (TrackTuning.width / 2 - 0.9)) < 0.0001)
+        #expect(TrackTuning.maxLateral < TrackTuning.width / 2)
+        // `TrackSpline.clamp` stays the generic geometric helper for Task 3.
+        #expect(track.spline.clamp(4) == TrackTuning.width / 2)
     }
 
     @Test func guardrailCutsMatchTheWebFactors() {
@@ -271,16 +282,21 @@ import Testing
         let frame = track.spline.sample(at: car.state.progress)
         car.state.heading = atan2(frame.tangent.x, frame.tangent.z) + .pi
 
-        var recovered = false
-        for _ in 0..<180 {
+        // Hold the car still so it cannot reach a rail and be turned around
+        // before the wrong-way timer fires.
+        var recoveryStep: Int?
+        for index in 0..<150 {
+            car.state.speed = 0
             let result = car.step(delta: step, input: .neutral, track: track)
             if result.recovered {
-                recovered = true
+                recoveryStep = index
                 break
             }
         }
 
-        #expect(recovered)
+        #expect(recoveryStep != nil)
+        // Recovered before the two-second stuck timer, so this is wrong-way.
+        #expect((recoveryStep ?? 999) <= 100)
         #expect(car.state.speed == 0)
         #expect(abs(car.state.progress - safeProgress) < 0.02)
         #expect(car.state.boostCharges == 2)
@@ -300,20 +316,22 @@ import Testing
         let frame = track.spline.sample(at: car.state.progress)
         car.state.heading = atan2(frame.tangent.x, frame.tangent.z) + .pi
 
-        var recovered = false
-        for _ in 0..<180 {
+        var recoveryStep: Int?
+        for index in 0..<150 {
+            car.state.speed = 0
             let result = car.step(
                 delta: step,
                 input: CarInput(steer: 0, boost: false, advancedDrag: 0),
                 track: track
             )
             if result.recovered {
-                recovered = true
+                recoveryStep = index
                 break
             }
         }
 
-        #expect(recovered)
+        #expect(recoveryStep != nil)
+        #expect((recoveryStep ?? 999) <= 100)
         #expect(car.state.speed == 0)
     }
 
