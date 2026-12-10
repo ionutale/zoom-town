@@ -1,0 +1,39 @@
+{
+  "identifier" : "ZoomTownFull",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : true,
+      "internalID" : "ZT-FULL-0001",
+      "localizations" : [
+        {
+          "description" : "All six tracks and all five cars, shared with your family.",
+          "displayName" : "Full Game",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Tutti e sei i tracciati e tutte e cinque le auto, condivisibili con la famiglia.",
+          "displayName" : "Gioco completo",
+          "locale" : "it_IT"
+        }
+      ],
+      "productID" : "com.aiu-media.zoomtown.full",
+      "referenceName" : "Full Game",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_locale" : "en_US",
+    "_storefront" : "USA"
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

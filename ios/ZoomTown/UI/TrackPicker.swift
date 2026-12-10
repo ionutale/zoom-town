@@ -28,9 +28,12 @@ struct TrackPicker: View {
         let unlocked = availableTracks(for: model.entitlement).contains(id)
         let isSelected = selected == id
         return Button {
-            guard unlocked else { return }
             model.audio.play(.click)
-            model.selectTrack(id)
+            if unlocked {
+                model.selectTrack(id)
+            } else {
+                model.showFullGame = true
+            }
         } label: {
             VStack(spacing: 5) {
                 ZStack {

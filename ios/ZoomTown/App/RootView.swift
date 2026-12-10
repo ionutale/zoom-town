@@ -3,27 +3,54 @@ import SwiftUI
 struct RootView: View {
     let model: AppModel
 
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
-        Group {
-            switch model.route {
-            case .profiles:
-                ProfilePicker(model: model)
-            case .garage:
-                GarageView(model: model)
-            case .race:
-                RaceView(
-                    session: model.raceSession,
-                    flow: model.activeProfile == nil ? nil : model.raceFlow,
-                    audio: model.audio
-                )
-            case .settings:
-                SettingsView(model: model)
+        ZStack {
+            Group {
+                switch model.route {
+                case .profiles:
+                    ProfilePicker(model: model)
+                case .garage:
+                    GarageView(model: model)
+                case .race:
+                    RaceView(
+                        session: model.raceSession,
+                        flow: model.activeProfile == nil ? nil : model.raceFlow,
+                        audio: model.audio
+                    )
+                case .settings:
+                    SettingsView(model: model)
+                }
             }
+
+            // The trophy can be pending from a free-tier three-star run then a
+            // purchase. It is shown once, above whichever screen is open.
+            if model.pendingTrophy {
+                TrophyView(onClose: {
+                    model.dismissPendingTrophy()
+                })
+            }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { model.showFullGame },
+                set: { model.showFullGame = $0 }
+            )
+        ) {
+            FullGameView(model: model)
         }
         // The first frame paints before 2.2 MB of samples are decoded. Audio
         // stays silent until a user gesture starts a race or a menu action.
         .task {
             await model.audio.preload()
+        }
+        // A refund or a Family Sharing purchase can settle while the app is in
+        // the background. Re-read StoreKit on return instead of waiting for a
+        // relaunch.
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            Task { await model.refreshEntitlement() }
         }
     }
 }

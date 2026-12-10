@@ -5,6 +5,9 @@ options:
     iOS: '18.0'
   createIntermediateGroups: true
 
+fileGroups:
+  - ZoomTown/Resources/ZoomTown.storekit
+
 settings:
   base:
     DEVELOPMENT_TEAM: V3YLAFRD23
@@ -27,6 +30,7 @@ targets:
         excludes:
           - Resources/Info.plist
           - Resources/ZoomTown.entitlements
+          - Resources/ZoomTown.storekit
           - Resources/Audio
           - Resources/Fonts
       - path: ZoomTown/Resources/Audio
@@ -49,6 +53,7 @@ targets:
           CODE_SIGNING_REQUIRED: 'YES'
           CODE_SIGN_STYLE: Automatic
     scheme:
+      storeKitConfiguration: ZoomTown/Resources/ZoomTown.storekit
       testTargets:
         - ZoomTownTests
         - ZoomTownUITests
@@ -58,6 +63,8 @@ targets:
     platform: iOS
     sources:
       - ZoomTownTests
+      - path: ZoomTown/Resources/ZoomTown.storekit
+        buildPhase: resources
     dependencies:
       - target: ZoomTown
     settings:

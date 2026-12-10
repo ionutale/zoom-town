@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The child's garage: choose a car, choose a circuit, then GO. Everything is
-/// visible; paid content is dimmed with a lock until the Full unlock lands in
-/// Task 13. The tutorial sits here, before the very first race.
+/// visible; paid content carries a lock until the Full unlock is owned. A
+/// locked tap opens the parent-facing unlock sheet. The tutorial sits here,
+/// before the very first race.
 struct GarageView: View {
     let model: AppModel
 
@@ -38,6 +39,11 @@ struct GarageView: View {
                 model.route = .profiles
             }
         }
+        .task {
+            // The Full game card shows the real StoreKit price; a load failure
+            // leaves the game playable and the sheet offers a retry.
+            await model.loadFullGameProduct()
+        }
     }
 
     private func content(profile: Profile) -> some View {
@@ -45,6 +51,9 @@ struct GarageView: View {
             header(profile: profile)
             carPicker(profile: profile)
             trackSection
+            if model.entitlement == .free {
+                fullGameCard
+            }
             goButton
         }
         .padding(.top, 6)
@@ -100,9 +109,12 @@ struct GarageView: View {
         let unlocked = availableCars(for: model.entitlement).contains(id)
         let isSelected = profile.selectedCar == id
         return Button {
-            guard unlocked else { return }
             model.audio.play(.click)
-            model.selectCar(id)
+            if unlocked {
+                model.selectCar(id)
+            } else {
+                model.showFullGame = true
+            }
         } label: {
             VStack(spacing: 7) {
                 CarMark(car: id)
@@ -151,6 +163,51 @@ struct GarageView: View {
 
             TrackPicker(model: model)
         }
+    }
+
+    private var fullGameCard: some View {
+        Button {
+            model.audio.play(.click)
+            model.showFullGame = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Tokens.inkSoft)
+                    .frame(width: 34, height: 34)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Full game")
+                        .font(Theme.Typography.heading(16))
+                        .foregroundStyle(Tokens.ink)
+                    Text("All six tracks and five cars")
+                        .font(Theme.Typography.body(12))
+                        .foregroundStyle(Tokens.inkSoft)
+                }
+
+                Spacer(minLength: 6)
+
+                Text(model.fullGamePrice ?? "View")
+                    .font(Theme.Typography.heading(15))
+                    .foregroundStyle(Tokens.ink)
+                    .monospacedDigit()
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Tokens.inkSoft)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 56)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Tokens.cream.opacity(0.82))
+            )
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .accessibilityIdentifier("unlock.fullGame")
+        .accessibilityLabel("Full game")
+        .accessibilityValue("Locked")
     }
 
     private var goButton: some View {

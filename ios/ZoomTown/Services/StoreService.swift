@@ -1,0 +1,147 @@
+import Foundation
+import StoreKit
+
+/// The store contract the app talks to. The real implementation is StoreKit 2;
+/// tests inject a deterministic fake so no network or App Store account is
+/// needed to prove the gating and purchase flow.
+@MainActor
+protocol StoreServicing {
+    var entitlement: Entitlement { get }
+    func loadProduct() async throws -> Product
+    func purchase() async throws -> Entitlement
+    func restore() async throws -> Entitlement
+}
+
+/// A store that can re-read the current entitlement and announce a change.
+/// `Transaction.updates` uses this to re-lock content after a refund without a
+/// relaunch.
+@MainActor
+protocol EntitlementObserving: AnyObject {
+    var onEntitlementChange: ((Entitlement) -> Void)? { get set }
+    func refreshEntitlement() async -> Entitlement
+}
+
+/// The price the unlock sheet shows. Split from `Product` so tests can prove
+/// the price path without constructing a StoreKit `Product`.
+@MainActor
+protocol FullGamePricing {
+    func loadDisplayPrice() async throws -> String
+}
+
+enum StoreError: Error, Equatable {
+    case productUnavailable
+    case unverifiedTransaction
+}
+
+/// StoreKit 2 implementation of the one-time Full unlock.
+///
+/// The single non-consumable product is `com.aiu-media.zoomtown.full`. There is
+/// no receipt server: the entitlement comes from `Transaction.currentEntitlements`,
+/// purchases are finished locally, and `restore()` calls `AppStore.sync()`.
+@MainActor
+final class StoreService: StoreServicing, EntitlementObserving, FullGamePricing {
+    /// The product id in App Store Connect and `ZoomTown.storekit`.
+    static let productID = "com.aiu-media.zoomtown.full"
+
+    /// The last entitlement we resolved. It makes the first frame after launch
+    /// use the last known tier instead of briefly normalizing a paid save to
+    /// the free tier. StoreKit remains authoritative and overwrites this.
+    static let entitlementCacheKey = "zoomtown.entitlement"
+
+    private let defaults: UserDefaults
+
+    private(set) var entitlement: Entitlement
+    var onEntitlementChange: ((Entitlement) -> Void)?
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+
+        #if DEBUG
+        // UI tests start from a clean free tier. The argument is never honoured
+        // outside DEBUG and never part of a normal launch.
+        if ProcessInfo.processInfo.arguments.contains("-reset-save") {
+            defaults.removeObject(forKey: Self.entitlementCacheKey)
+        }
+        #endif
+
+        entitlement = Entitlement(
+            rawValue: defaults.string(forKey: Self.entitlementCacheKey) ?? ""
+        ) ?? .free
+
+        // Keep the entitlement current for Family Sharing purchases and
+        // refunds that arrive while the app is running.
+        Task { [weak self] in
+            for await update in Transaction.updates {
+                guard let self else { return }
+                if case .verified(let transaction) = update {
+                    await transaction.finish()
+                }
+                _ = await self.refreshEntitlement()
+            }
+        }
+    }
+
+    func loadProduct() async throws -> Product {
+        let products = try await Product.products(for: [Self.productID])
+        guard let product = products.first(where: { $0.id == Self.productID }) else {
+            throw StoreError.productUnavailable
+        }
+        return product
+    }
+
+    func loadDisplayPrice() async throws -> String {
+        try await loadProduct().displayPrice
+    }
+
+    func purchase() async throws -> Entitlement {
+        let product = try await loadProduct()
+
+        switch try await product.purchase() {
+        case .success(let verification):
+            guard case .verified(let transaction) = verification else {
+                throw StoreError.unverifiedTransaction
+            }
+            await transaction.finish()
+            // Read the authoritative entitlement after the purchase, but a
+            // verified success owns the product even if the local
+            // `currentEntitlements` view has not caught up yet.
+            let refreshed = await refreshEntitlement()
+            return refreshed == .full ? refreshed : publish(.full)
+
+        case .userCancelled, .pending:
+            // Ask to Buy and a cancelled sheet leave the tier unchanged.
+            return entitlement
+
+        @unknown default:
+            return entitlement
+        }
+    }
+
+    func restore() async throws -> Entitlement {
+        try await AppStore.sync()
+        return await refreshEntitlement()
+    }
+
+    /// Re-reads the non-consumable transaction and publishes any change.
+    @discardableResult
+    func refreshEntitlement() async -> Entitlement {
+        var owned = false
+        for await result in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = result else { continue }
+            if transaction.productID == Self.productID,
+               transaction.revocationDate == nil {
+                owned = true
+                break
+            }
+        }
+        return publish(owned ? .full : .free)
+    }
+
+    private func publish(_ next: Entitlement) -> Entitlement {
+        guard next != entitlement else { return entitlement }
+        entitlement = next
+        defaults.set(next.rawValue, forKey: Self.entitlementCacheKey)
+        onEntitlementChange?(next)
+        return next
+    }
+}

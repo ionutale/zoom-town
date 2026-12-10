@@ -1,11 +1,12 @@
 import SwiftUI
 
 /// Device settings plus per-profile reset. Every change is written through the
-/// model, so it survives a relaunch. StoreKit, Game Center and iCloud rows are
-/// deliberately absent until Tasks 13 to 15; the static Full game row is the
-/// one placeholder the garage and settings share.
+/// model, so it survives a relaunch. The Full game card opens the parent-facing
+/// store sheet; Game Center and iCloud rows arrive in Tasks 14 and 15.
 struct SettingsView: View {
     let model: AppModel
+
+    private var isFullGame: Bool { model.entitlement == .full }
 
     var body: some View {
         ZStack {
@@ -24,12 +25,24 @@ struct SettingsView: View {
                         motionRow
                         advancedRow
                         fullGameRow
+                        restoreRow
+                        if let message = model.storeMessage {
+                            Text(message)
+                                .font(Theme.Typography.body(15))
+                                .foregroundStyle(Tokens.red)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityIdentifier("settings.storeMessage")
+                        }
                         resetSection
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 24)
                 }
             }
+        }
+        .task {
+            await model.loadFullGameProduct()
         }
     }
 
@@ -153,27 +166,31 @@ struct SettingsView: View {
     }
 
     private var fullGameRow: some View {
-        Button(action: {}) {
+        Button {
+            model.audio.play(.click)
+            model.showFullGame = true
+        } label: {
             HStack(spacing: 12) {
-                Image(systemName: "lock.fill")
+                Image(systemName: isFullGame ? "checkmark.seal.fill" : "lock.fill")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(Tokens.inkSoft)
+                    .foregroundStyle(isFullGame ? Tokens.teal : Tokens.inkSoft)
                     .frame(width: 38, height: 38)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Full game")
                         .font(Theme.Typography.heading(18))
                         .foregroundStyle(Tokens.ink)
-                    Text("All tracks and cars")
+                    Text(isFullGame ? "All tracks and cars unlocked" : "All six tracks and five cars")
                         .font(Theme.Typography.body(13))
                         .foregroundStyle(Tokens.inkSoft)
                 }
 
                 Spacer()
 
-                Text("Soon")
+                Text(isFullGame ? "Unlocked" : (model.fullGamePrice ?? "View"))
                     .font(Theme.Typography.heading(14))
-                    .foregroundStyle(Tokens.inkSoft)
+                    .foregroundStyle(isFullGame ? Tokens.teal : Tokens.blue)
+                    .monospacedDigit()
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(Capsule().fill(Tokens.ink.opacity(0.08)))
@@ -186,10 +203,44 @@ struct SettingsView: View {
             )
         }
         .buttonStyle(.plain)
-        .disabled(true)
         .accessibilityIdentifier("settings.fullGame")
         .accessibilityLabel("Full game")
-        .accessibilityValue("Coming soon")
+        .accessibilityValue(isFullGame ? "Unlocked" : "Locked")
+    }
+
+    private var restoreRow: some View {
+        Button {
+            model.audio.play(.click)
+            Task { await model.restorePurchases() }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(Tokens.blue)
+                    .frame(width: 38, height: 38)
+
+                Text("Restore Purchases")
+                    .font(Theme.Typography.heading(18))
+                    .foregroundStyle(Tokens.ink)
+
+                Spacer()
+
+                if model.storeBusy {
+                    ProgressView()
+                        .tint(Tokens.blue)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 64)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Tokens.cream.opacity(0.78))
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(model.storeBusy)
+        .accessibilityIdentifier("settings.restore")
+        .accessibilityLabel("Restore Purchases")
     }
 
     @ViewBuilder

@@ -26,9 +26,23 @@ final class AppModel {
     /// restart reuse the same session instance.
     var raceSession = RaceSession()
 
-    /// StoreKit arrives in Task 13. Until then the app is the free tier, which
-    /// is exactly Sunny Town and Bear.
-    let entitlement: Entitlement = .free
+    /// The live Full-unlock state. StoreKit resolves it at launch, after a
+    /// purchase or restore, and on a transaction update such as a refund.
+    private(set) var entitlement: Entitlement
+
+    /// The parent-facing unlock sheet. The garage card, a locked car or track,
+    /// and Settings open it; the results screen never does.
+    var showFullGame = false
+
+    /// The localized price from StoreKit's `displayPrice`, never a hardcoded
+    /// amount. Nil until the product loads or when the load failed.
+    var fullGamePrice: String?
+    var fullGameLoadFailed = false
+    var storeBusy = false
+    var storeMessage: String?
+
+    /// A free-tier three-star trophy waiting to be shown once after purchase.
+    var pendingTrophy = false
 
     /// The single audio engine for the whole app. Screens route events through
     /// it and the persisted settings are applied here, so mute and levels
@@ -36,15 +50,21 @@ final class AppModel {
     @ObservationIgnored let audio: AudioEngine
 
     @ObservationIgnored private let store: SaveStoring
+    @ObservationIgnored private let storeService: StoreServicing
 
     init(
         route: AppRoute? = nil,
         store: SaveStoring? = nil,
+        storeService: StoreServicing? = nil,
         audio: AudioEngine? = nil
     ) {
         let resolvedStore = store ?? FileSaveStore()
+        let resolvedStoreService = storeService ?? StoreService()
         let resolvedAudio = audio ?? AudioEngine()
+        let initialEntitlement = resolvedStoreService.entitlement
         self.store = resolvedStore
+        self.storeService = resolvedStoreService
+        self.entitlement = initialEntitlement
         self.audio = resolvedAudio
 
         #if DEBUG
@@ -58,48 +78,66 @@ final class AppModel {
 
         var loaded = resolvedStore.load()
         // A save written by a paid build can hold a locked car or track. The
-        // picker must still open on content this entitlement owns.
+        // live entitlement decides what to keep: a full launch preserves the
+        // paid selection, the free tier falls back to Bear and Sunny Town.
         for index in loaded.profiles.indices {
             if let profile = loaded.profiles[index] {
-                loaded.profiles[index] = normalize(profile, entitlement: .free)
+                loaded.profiles[index] = normalize(profile, entitlement: initialEntitlement)
             }
         }
         self.save = loaded
         self.activeSlot = nil
         resolvedAudio.apply(settings: loaded.settings)
 
+        let resolvedRoute: AppRoute
+        var demoStart: (track: TrackID, car: CarID)?
         if let route {
-            self.route = route
-            return
+            resolvedRoute = route
+        } else {
+            #if DEBUG
+            // The race screen can be exercised without a profile.
+            // `-race-demo-track <id>` opens any circuit and `-race-demo-car <id>`
+            // picks any driver, so the manual Snow Town check runs
+            // `-race-demo-track snow-town -race-demo-car polar-bear`.
+            // `-race-demo` stays the Sunny Town route with Bear.
+            let arguments = ProcessInfo.processInfo.arguments
+            let demoCar = arguments
+                .firstIndex(of: "-race-demo-car")
+                .flatMap { index in
+                    index + 1 < arguments.count
+                        ? CarID(demoArgument: arguments[index + 1])
+                        : nil
+                } ?? .bear
+            if let index = arguments.firstIndex(of: "-race-demo-track"),
+               index + 1 < arguments.count,
+               let id = TrackID(demoArgument: arguments[index + 1]) {
+                demoStart = (id, demoCar)
+            } else if arguments.contains("-race-demo") {
+                demoStart = (.sunnyTown, demoCar)
+            }
+            #endif
+            resolvedRoute = demoStart == nil ? .profiles : .race
         }
-        #if DEBUG
-        // The race screen can be exercised without a profile. `-race-demo-track
-        // <id>` opens any circuit and `-race-demo-car <id>` picks any driver,
-        // so the manual Snow Town check runs
-        // `-race-demo-track snow-town -race-demo-car polar-bear`.
-        // `-race-demo` stays the Sunny Town route with Bear.
-        let arguments = ProcessInfo.processInfo.arguments
-        let demoCar = arguments
-            .firstIndex(of: "-race-demo-car")
-            .flatMap { index in
-                index + 1 < arguments.count
-                    ? CarID(demoArgument: arguments[index + 1])
-                    : nil
-            } ?? .bear
-        if let index = arguments.firstIndex(of: "-race-demo-track"),
-           index + 1 < arguments.count,
-           let id = TrackID(demoArgument: arguments[index + 1]) {
-            self.route = .race
-            raceSession.start(track: TrackCatalog.def(for: id), car: demoCar)
-            return
+        self.route = resolvedRoute
+
+        if let demoStart {
+            raceSession.start(
+                track: TrackCatalog.def(for: demoStart.track),
+                car: demoStart.car
+            )
         }
-        if arguments.contains("-race-demo") {
-            self.route = .race
-            raceSession.start(track: TrackCatalog.def(for: .sunnyTown), car: demoCar)
-            return
+
+        if let observing = resolvedStoreService as? EntitlementObserving {
+            observing.onEntitlementChange = { [weak self] updated in
+                self?.applyEntitlement(updated)
+            }
+            // StoreKit is the source of truth. The cached tier only keeps the
+            // first frame correct while this launch read resolves.
+            Task { [weak self] in
+                let resolved = await observing.refreshEntitlement()
+                self?.applyEntitlement(resolved)
+            }
         }
-        #endif
-        self.route = .profiles
     }
 
     // MARK: - Profile and garage
@@ -123,6 +161,7 @@ final class AppModel {
 
         if save.profiles[slot] != nil {
             activeSlot = slot
+            surfacePendingTrophyIfNeeded()
             route = .garage
             return
         }
@@ -138,6 +177,7 @@ final class AppModel {
         )
         activeSlot = slot
         persist()
+        surfacePendingTrophyIfNeeded()
         route = .garage
     }
 
@@ -148,16 +188,17 @@ final class AppModel {
               save.profiles[slot] != nil
         else { return }
         activeSlot = slot
+        surfacePendingTrophyIfNeeded()
         route = .garage
     }
 
     func selectCar(_ id: CarID) {
-        guard availableCars(for: entitlement).contains(id) else { return }
+        guard canSelect(car: id, entitlement: entitlement) else { return }
         updateActiveProfile { $0.selectedCar = id }
     }
 
     func selectTrack(_ id: TrackID) {
-        guard availableTracks(for: entitlement).contains(id) else { return }
+        guard canSelect(track: id, entitlement: entitlement) else { return }
         updateActiveProfile { $0.selectedTrack = id }
     }
 
@@ -210,12 +251,16 @@ final class AppModel {
 
     // MARK: - Race
 
-    /// Starts the selected circuit with the selected car.
+    /// Starts the selected circuit with the selected car. If the live
+    /// entitlement no longer owns that selection (a refund, or a launch that
+    /// has not resolved yet), the free tier starts instead of leaking paid
+    /// content into a race.
     func startRace() {
         guard let profile = activeProfile else { return }
+        let selection = raceSelection(for: profile)
         raceSession.start(
-            track: TrackCatalog.def(for: profile.selectedTrack),
-            car: profile.selectedCar
+            track: TrackCatalog.def(for: selection.track),
+            car: selection.car
         )
         route = .race
     }
@@ -223,10 +268,21 @@ final class AppModel {
     /// Re-runs the same circuit and car without leaving the race screen.
     func restartRace() {
         guard let profile = activeProfile else { return }
+        let selection = raceSelection(for: profile)
         raceSession.start(
-            track: TrackCatalog.def(for: profile.selectedTrack),
-            car: profile.selectedCar
+            track: TrackCatalog.def(for: selection.track),
+            car: selection.car
         )
+    }
+
+    private func raceSelection(for profile: Profile) -> (track: TrackID, car: CarID) {
+        let track = canSelect(track: profile.selectedTrack, entitlement: entitlement)
+            ? profile.selectedTrack
+            : .sunnyTown
+        let car = canSelect(car: profile.selectedCar, entitlement: entitlement)
+            ? profile.selectedCar
+            : .bear
+        return (track, car)
     }
 
     /// Records a finished race into the active profile and persists the save.
@@ -262,6 +318,123 @@ final class AppModel {
             markTutorialSeen: { [weak self] in self?.markTutorialSeen() },
             setSound: { [weak self] sound in self?.setSound(sound) }
         )
+    }
+
+    // MARK: - StoreKit
+
+    /// Loads the one product and keeps its localized price for the sheet. The
+    /// failure is retryable and leaves the game fully playable.
+    func loadFullGameProduct() async {
+        guard fullGamePrice == nil else { return }
+        fullGameLoadFailed = false
+
+        do {
+            if let pricing = storeService as? FullGamePricing {
+                fullGamePrice = try await pricing.loadDisplayPrice()
+            } else {
+                fullGamePrice = try await storeService.loadProduct().displayPrice
+            }
+        } catch {
+            fullGamePrice = nil
+            fullGameLoadFailed = true
+        }
+    }
+
+    func purchaseFullGame() async {
+        guard !storeBusy else { return }
+        storeBusy = true
+        storeMessage = nil
+        defer { storeBusy = false }
+
+        do {
+            let updated = try await storeService.purchase()
+            applyEntitlement(updated)
+            if updated == .full {
+                showFullGame = false
+            }
+        } catch {
+            storeMessage = "The purchase could not be completed. Please try again."
+        }
+    }
+
+    func restorePurchases() async {
+        guard !storeBusy else { return }
+        storeBusy = true
+        storeMessage = nil
+        defer { storeBusy = false }
+
+        do {
+            let updated = try await storeService.restore()
+            applyEntitlement(updated)
+            if updated == .full {
+                showFullGame = false
+            } else {
+                storeMessage = "No purchase was found for this Apple Account."
+            }
+        } catch {
+            storeMessage = "Restore could not be completed. Please try again."
+        }
+    }
+
+    /// Re-reads StoreKit. The root view calls this when the app becomes active
+    /// so a refund or a Family Sharing purchase settles without a relaunch.
+    func refreshEntitlement() async {
+        guard let observing = storeService as? EntitlementObserving else { return }
+        let updated = await observing.refreshEntitlement()
+        applyEntitlement(updated)
+    }
+
+    /// Applies a resolved entitlement to the save. Stars and flags survive a
+    /// downgrade; only the selected car and track fall back to the free tier.
+    func applyEntitlement(_ next: Entitlement) {
+        guard next != entitlement else {
+            if next == .full {
+                surfacePendingTrophyIfNeeded()
+            }
+            return
+        }
+
+        entitlement = next
+
+        var updated = save
+        var changed = false
+        for index in updated.profiles.indices {
+            guard let profile = updated.profiles[index] else { continue }
+            let normalized = normalize(profile, entitlement: next)
+            if normalized != profile {
+                updated.profiles[index] = normalized
+                changed = true
+            }
+        }
+        if changed {
+            save = updated
+            persist()
+        }
+
+        if next == .full {
+            surfacePendingTrophyIfNeeded()
+        }
+    }
+
+    /// A free-tier child can reach three stars before buying. The trophy is
+    /// persisted as seen when it is surfaced, exactly once per profile.
+    func surfacePendingTrophyIfNeeded() {
+        guard entitlement == .full,
+              let slot = activeSlot,
+              save.profiles.indices.contains(slot),
+              var profile = save.profiles[slot],
+              profile.bestStars >= 3,
+              !profile.trophySeen
+        else { return }
+
+        profile.trophySeen = true
+        save.profiles[slot] = profile
+        persist()
+        pendingTrophy = true
+    }
+
+    func dismissPendingTrophy() {
+        pendingTrophy = false
     }
 
     // MARK: - Persistence
