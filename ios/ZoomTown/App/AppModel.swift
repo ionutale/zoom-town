@@ -17,8 +17,17 @@ final class AppModel {
         }
         #if DEBUG
         // The race screen can be exercised before the profile, garage and
-        // tutorial screens land in Task 10.
-        if ProcessInfo.processInfo.arguments.contains("-race-demo") {
+        // tutorial screens land in Task 10. `-race-demo-track <id>` opens any
+        // web circuit; `-race-demo` stays as the Sunny Town shortcut.
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-race-demo-track"),
+           index + 1 < arguments.count,
+           let id = TrackID(demoArgument: arguments[index + 1]) {
+            self.route = .race
+            raceSession.start(track: TrackCatalog.def(for: id), car: .bear)
+            return
+        }
+        if arguments.contains("-race-demo") {
             self.route = .race
             raceSession.start(track: TrackCatalog.def(for: .sunnyTown), car: .bear)
             return
@@ -27,3 +36,31 @@ final class AppModel {
         self.route = .profiles
     }
 }
+
+#if DEBUG
+private extension TrackID {
+    /// Accepts the web ids (`sunny-town`) and the Swift case names
+    /// (`sunnyTown`) so either form works from `simctl launch`.
+    init?(demoArgument: String) {
+        let key = demoArgument
+            .lowercased()
+            .filter { $0 != "-" && $0 != "_" }
+        switch key {
+        case "sunnytown":
+            self = .sunnyTown
+        case "parkloop":
+            self = .parkLoop
+        case "harbordash":
+            self = .harborDash
+        case "dinovalley":
+            self = .dinoValley
+        case "candyhills":
+            self = .candyHills
+        case "snowtown":
+            self = .snowTown
+        default:
+            return nil
+        }
+    }
+}
+#endif

@@ -2,18 +2,24 @@ import RealityKit
 import simd
 
 /// A flat unlit sky dome with three chunky clouds. No sun disc, no bloom and no
-/// runtime assets: the whole background is generated geometry.
+/// runtime assets: the whole background is generated geometry. The dome uses
+/// the circuit's theme sky so Sunny Town, Dino Valley and Candy Hills each get
+/// their own weather.
 @MainActor
 enum SkyScene {
     private static let domeRadius: Float = 380
 
     static func makeSky() -> Entity {
+        makeSky(theme: .sunny)
+    }
+
+    static func makeSky(theme: TrackTheme) -> Entity {
         var parts: [MeshPart] = [
             MeshPart.sphere(
                 radius: domeRadius,
                 segments: 24,
                 rings: 12,
-                color: RenderPalette.sky,
+                color: theme.palette.sky,
                 inward: true
             )
         ]

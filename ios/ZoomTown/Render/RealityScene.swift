@@ -2,18 +2,19 @@ import RealityKit
 import UIKit
 import simd
 
-/// Builds the whole race scene: Sunny Town, the player's car, the rival grid,
-/// the balloons, the sky, two directional lights and a chase camera. The
-/// returned entity is what `RaceView` adds to its `RealityView`; the race
-/// driver then moves the car, rivals and balloons from `RaceSession` every
-/// frame.
+/// Builds the whole race scene: the shared circuit base, the requested track's
+/// content and palette, the player's car, the rival grid, the balloons, the
+/// sky, two directional lights and a chase camera. The returned entity is what
+/// `RaceView` adds to its `RealityView`; the race driver then moves the car,
+/// rivals and balloons from `RaceSession` every frame.
 @MainActor
 func makeRaceScene(track: TrackDef, car: CarID) -> Entity {
     let root = Entity()
     root.name = "RaceScene"
 
     root.addChild(TrackScene.makeTrack(track))
-    root.addChild(SkyScene.makeSky())
+    root.addChild(TrackContentRegistry.scene(for: track.id))
+    root.addChild(SkyScene.makeSky(theme: track.theme))
 
     let start = track.spline.sample(at: 0)
     let carEntity = CarScene.makeCar(car)
@@ -25,9 +26,9 @@ func makeRaceScene(track: TrackDef, car: CarID) -> Entity {
     root.addChild(carEntity)
 
     root.addChild(makeRivals(track))
-    root.addChild(makeBalloons(track))
+    root.addChild(BalloonScene.makeBalloons(track))
 
-    root.addChild(makeLights())
+    root.addChild(makeLights(theme: track.theme))
     root.addChild(makeCamera(start: start))
 
     return root
@@ -63,55 +64,6 @@ private func makeRivals(_ track: TrackDef) -> Entity {
     return container
 }
 
-/// One balloon entity per race balloon, named `Balloon0...14` in the same
-/// lap-major order as `BalloonField.all`. The driver hides collected ones.
-@MainActor
-private func makeBalloons(_ track: TrackDef) -> Entity {
-    let container = Entity()
-    container.name = "Balloons"
-
-    let colors: [SIMD4<Float>] = [
-        RenderPalette.red,
-        RenderPalette.blue,
-        RenderPalette.yellow
-    ]
-
-    for (index, balloon) in BalloonField.all.enumerated() {
-        let color = colors[balloon.lap % colors.count]
-        let parts: [MeshPart] = [
-            MeshPart.sphere(
-                radius: 0.42,
-                segments: 10,
-                rings: 6,
-                color: color
-            )
-            .translated(by: [0, 1.65, 0]),
-            MeshPart.sphere(
-                radius: 0.14,
-                segments: 8,
-                rings: 5,
-                color: RenderPalette.cream
-            )
-            .translated(by: [0, 1.15, 0]),
-            MeshPart.box(
-                size: [0.035, 0.62, 0.035],
-                color: RenderPalette.inkSoft
-            )
-            .translated(by: [0, 0.82, 0])
-        ]
-        let entity = MeshBuilder.makeEntity(
-            name: "Balloon\(index)",
-            parts: parts,
-            palette: .toyTown
-        )
-        let frame = track.spline.sample(at: balloon.progress)
-        entity.position = frame.position + frame.normal * balloon.lateral
-        container.addChild(entity)
-    }
-
-    return container
-}
-
 // MARK: - Camera and lights
 
 @MainActor
@@ -133,7 +85,7 @@ private func makeCamera(start: TrackSample) -> PerspectiveCamera {
 }
 
 @MainActor
-private func makeLights() -> Entity {
+private func makeLights(theme: TrackTheme) -> Entity {
     let lights = Entity()
     lights.name = "Lights"
 
@@ -150,7 +102,7 @@ private func makeLights() -> Entity {
     let fill = DirectionalLight()
     fill.name = "FillLight"
     fill.light = DirectionalLightComponent(
-        color: RenderPalette.sky.uiColor,
+        color: theme.palette.sky.uiColor,
         intensity: 900
     )
     fill.shadow = nil

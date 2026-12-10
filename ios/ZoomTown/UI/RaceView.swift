@@ -108,6 +108,11 @@ final class RaceSceneDriver {
     @ObservationIgnored private var cameraEntity: PerspectiveCamera?
     @ObservationIgnored private var rivalEntities: [Entity] = []
     @ObservationIgnored private var balloonEntities: [Entity] = []
+    @ObservationIgnored private var effects: EffectsScene?
+    @ObservationIgnored private var previousVisible: [Balloon] = []
+    @ObservationIgnored private var lastCollected = 0
+    @ObservationIgnored private var elapsed: Float = 0
+    @ObservationIgnored private var confettiFired = false
     @ObservationIgnored private var rig: CameraRig?
     @ObservationIgnored private var subscription: EventSubscription?
 
@@ -129,10 +134,17 @@ final class RaceSceneDriver {
         }
 
         let scene = makeRaceScene(track: track, car: session.carID)
+        let effects = EffectsScene()
+        scene.addChild(effects.root)
         self.session = session
         self.track = track
         self.controls = controls
         self.root = scene
+        self.effects = effects
+        self.previousVisible = []
+        self.lastCollected = session.collectedBalloons
+        self.elapsed = 0
+        self.confettiFired = false
         self.rig = CameraRig(track: track)
         self.carEntity = scene.findEntity(named: "Car")
         self.cameraEntity = scene.findEntity(named: "RaceCamera") as? PerspectiveCamera
@@ -178,6 +190,7 @@ final class RaceSceneDriver {
     private func updateScene(delta: Float) {
         guard let session, let track else { return }
         let state = session.carState
+        elapsed += delta
 
         if let carEntity {
             let frame = track.spline.sample(at: state.progress)
@@ -202,8 +215,51 @@ final class RaceSceneDriver {
         let visible = session.visibleBalloons
         for (index, balloon) in BalloonField.all.enumerated()
         where index < balloonEntities.count {
-            balloonEntities[index].isEnabled = visible.contains(balloon)
+            let entity = balloonEntities[index]
+            let isVisible = visible.contains(balloon)
+            entity.isEnabled = isVisible
+            guard isVisible else { continue }
+
+            let frame = track.spline.sample(at: balloon.progress)
+            let slot = index % BalloonField.perLap
+            let lap = index / BalloonField.perLap
+            let phase = Float(slot) * 0.7 + Float(lap) * 0.35
+            let bob = sin(elapsed * 2.4 + phase) * 0.14
+            entity.position = frame.position
+                + frame.normal * balloon.lateral
+                + SIMD3<Float>(0, 1.35 + bob, 0)
+            entity.orientation = simd_quatf(
+                angle: sin(elapsed * 0.9 + phase) * 0.25,
+                axis: [0, 1, 0]
+            )
         }
+
+        if session.collectedBalloons > lastCollected {
+            for balloon in previousVisible where !visible.contains(balloon) {
+                guard let index = BalloonField.all.firstIndex(of: balloon) else {
+                    continue
+                }
+                let frame = track.spline.sample(at: balloon.progress)
+                let position = frame.position
+                    + frame.normal * balloon.lateral
+                    + SIMD3<Float>(0, 1.35, 0)
+                effects?.pop(
+                    position: position,
+                    color: BalloonScene.colors[index % BalloonScene.colors.count]
+                )
+            }
+        }
+        lastCollected = session.collectedBalloons
+        previousVisible = visible
+
+        if session.phase == .finished, !confettiFired {
+            let frame = track.spline.sample(at: state.progress)
+            effects?.confettiBurst(
+                position: frame.position + frame.normal * state.lateral
+            )
+            confettiFired = true
+        }
+        effects?.update(delta: delta)
 
         let activeBoost = state.boostRemaining > 0
         if boosting != activeBoost {

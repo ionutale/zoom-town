@@ -1,36 +1,33 @@
 import RealityKit
 import simd
 
-/// Sunny Town's generated geometry: one merged entity for the road, ground,
-/// curbs, guardrails, start line, trees and distant hills. Every prop is baked
-/// into the same part list, so the circuit renders from a handful of material
-/// slots instead of one node per object.
+/// The shared circuit base: one merged entity for the grass, road ribbon,
+/// curbs, guardrails and start line. The per-theme trees, hills, houses and
+/// landmarks live in `Render/Content` so the road is generated once and only
+/// the scenery changes between the five web tracks.
 @MainActor
 enum TrackScene {
-    private static let trees = 26
-
     static func makeTrack(_ track: TrackDef) -> Entity {
         let steps = max(48, Int((track.length / 2).rounded()))
         let frames = (0...steps).map { index in
             track.spline.sample(at: Float(index) / Float(steps))
         }
         let halfWidth = track.width / 2
+        let palette = track.theme.palette
 
         var parts: [MeshPart] = []
-        parts.append(ground(frames: frames))
-        parts.append(road(frames: frames, halfWidth: halfWidth))
+        parts.append(ground(frames: frames, color: palette.ground))
+        parts.append(road(frames: frames, halfWidth: halfWidth, color: palette.road))
         parts.append(contentsOf: curbs(frames: frames, halfWidth: halfWidth))
         parts.append(contentsOf: guardrails(frames: frames, halfWidth: halfWidth))
         parts.append(contentsOf: startLine(frames: frames, halfWidth: halfWidth))
-        parts.append(contentsOf: treeLine(frames: frames, halfWidth: halfWidth))
-        parts.append(contentsOf: hills())
 
         return MeshBuilder.makeEntity(name: "Track", parts: parts, palette: .toyTown)
     }
 
     // MARK: - Ground
 
-    private static func ground(frames: [TrackSample]) -> MeshPart {
+    private static func ground(frames: [TrackSample], color: SIMD4<Float>) -> MeshPart {
         var minimum = SIMD3<Float>(.greatestFiniteMagnitude, 0, .greatestFiniteMagnitude)
         var maximum = SIMD3<Float>(-.greatestFiniteMagnitude, 0, -.greatestFiniteMagnitude)
         for frame in frames {
@@ -41,13 +38,17 @@ enum TrackScene {
         let span = max(maximum.x - minimum.x, maximum.z - minimum.z)
         // Wide enough to seat the distant hills and still sit inside the sky dome.
         let size = span + 340
-        return MeshPart.plane(width: size, depth: size, color: RenderPalette.grass)
+        return MeshPart.plane(width: size, depth: size, color: color)
             .translated(by: [center.x, -0.06, center.z])
     }
 
     // MARK: - Road
 
-    private static func road(frames: [TrackSample], halfWidth: Float) -> MeshPart {
+    private static func road(
+        frames: [TrackSample],
+        halfWidth: Float,
+        color: SIMD4<Float>
+    ) -> MeshPart {
         var positions: [SIMD3<Float>] = []
         var normals: [SIMD3<Float>] = []
         var indices: [UInt32] = []
@@ -71,7 +72,7 @@ enum TrackScene {
             positions: positions,
             normals: normals,
             indices: indices,
-            color: RenderPalette.road
+            color: color
         )
     }
 
@@ -210,62 +211,5 @@ enum TrackScene {
             }
         }
         return parts
-    }
-
-    // MARK: - Scenery
-
-    private static func treeLine(frames: [TrackSample], halfWidth: Float) -> [MeshPart] {
-        var parts: [MeshPart] = []
-        for index in 0..<trees {
-            let progress = (Float(index) + 0.37) / Float(trees)
-            let frame = frames[min(frames.count - 1, Int(progress * Float(frames.count)))]
-            let side: Float = index % 2 == 0 ? 1 : -1
-            let offset = halfWidth + 5.5 + Float((index * 37) % 10)
-            let position = frame.position + frame.normal * (side * offset)
-            let scale = 0.8 + Float((index * 13) % 5) / 10
-
-            parts.append(
-                MeshPart.cylinder(
-                    radius: 0.18 * scale,
-                    height: 1.2 * scale,
-                    segments: 6,
-                    color: RenderPalette.wood
-                )
-                .translated(by: [position.x, 0.6 * scale, position.z])
-            )
-            let canopyColor = index % 3 == 0
-                ? RenderPalette.grass
-                : RenderPalette.grass2
-            parts.append(
-                MeshPart.frustum(
-                    bottomRadius: 1.15 * scale,
-                    topRadius: 0.04,
-                    height: 2.3 * scale,
-                    segments: 7,
-                    color: canopyColor
-                )
-                .translated(by: [position.x, (1.2 + 1.15) * scale, position.z])
-            )
-        }
-        return parts
-    }
-
-    private static func hills() -> [MeshPart] {
-        let hills: [(position: SIMD3<Float>, radius: Float, height: Float)] = [
-            ([-165, 0, -110], 52, 26),
-            ([170, 0, -95], 64, 32),
-            ([-150, 0, 140], 58, 22),
-            ([155, 0, 150], 70, 30)
-        ]
-        return hills.map { hill in
-            MeshPart.frustum(
-                bottomRadius: hill.radius,
-                topRadius: 4,
-                height: hill.height,
-                segments: 8,
-                color: RenderPalette.grass2
-            )
-            .translated(by: [hill.position.x, hill.height / 2 - 0.5, hill.position.z])
-        }
     }
 }

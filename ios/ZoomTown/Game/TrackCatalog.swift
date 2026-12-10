@@ -25,14 +25,22 @@ struct TrackDef: Sendable {
     let width: Float
     let spline: TrackSpline
     let theme: TrackTheme
+    /// The web circuit seed, used to place loose scenery deterministically.
+    let seed: UInt32
 
-    init(id: TrackID, theme: TrackTheme, controlPoints: [TrackControlPoint]) {
+    init(
+        id: TrackID,
+        theme: TrackTheme,
+        controlPoints: [TrackControlPoint],
+        seed: UInt32 = 0
+    ) {
         let spline = TrackSpline(controlPoints: controlPoints)
         self.id = id
         self.length = spline.length
         self.width = spline.width
         self.spline = spline
         self.theme = theme
+        self.seed = seed
     }
 }
 
@@ -66,7 +74,8 @@ enum TrackCatalog {
                 TrackControlPoint(x: -54, z: -10),
                 TrackControlPoint(x: -66, z: 2),
                 TrackControlPoint(x: -78, z: 16)
-            ]
+            ],
+            seed: 20261031
         ),
         TrackDef(
             id: .parkLoop,
@@ -84,7 +93,8 @@ enum TrackCatalog {
                 TrackControlPoint(x: -32, z: -34),
                 TrackControlPoint(x: -52, z: -16),
                 TrackControlPoint(x: -62, z: 8)
-            ]
+            ],
+            seed: 7712
         ),
         TrackDef(
             id: .harborDash,
@@ -105,7 +115,8 @@ enum TrackCatalog {
                 TrackControlPoint(x: -52, z: -42),
                 TrackControlPoint(x: -70, z: -30),
                 TrackControlPoint(x: -80, z: -10)
-            ]
+            ],
+            seed: 1904
         ),
         TrackDef(
             id: .dinoValley,
@@ -127,7 +138,8 @@ enum TrackCatalog {
                 TrackControlPoint(x: -52, z: -38),
                 TrackControlPoint(x: -66, z: -22),
                 TrackControlPoint(x: -72, z: -2)
-            ]
+            ],
+            seed: 6606
         ),
         TrackDef(
             id: .candyHills,
@@ -148,7 +160,8 @@ enum TrackCatalog {
                 TrackControlPoint(x: -32, z: -36),
                 TrackControlPoint(x: -52, z: -28),
                 TrackControlPoint(x: -66, z: -12)
-            ]
+            ],
+            seed: 3301
         )
     ]
 

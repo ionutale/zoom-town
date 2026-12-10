@@ -296,6 +296,10 @@ extension MeshPart {
         transformed(by: simd_float4x4(quaternion))
     }
 
+    func scaled(by scale: SIMD3<Float>) -> MeshPart {
+        transformed(by: simd_float4x4(diagonal: SIMD4<Float>(scale, 1)))
+    }
+
     func transformed(by matrix: simd_float4x4) -> MeshPart {
         let linear = simd_float3x3(
             columns: (
