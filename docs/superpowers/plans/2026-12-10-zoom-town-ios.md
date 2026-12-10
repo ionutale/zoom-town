@@ -600,13 +600,15 @@ git commit -m "feat(ios): add realitykit scene spike"
 **Files:**
 
 - Create: `ios/ZoomTown/Game/CameraRig.swift`, `ios/ZoomTown/UI/RaceView.swift`, `UI/HUD/RaceHUD.swift`, `Speedometer.swift`, `TrackRibbon.swift`, `ControlPad.swift`
+- Modify: `ios/ZoomTown/Render/RealityScene.swift`, `ios/ZoomTown/App/RootView.swift`, `ios/ZoomTown/App/AppModel.swift`
 - Test: `ios/ZoomTownTests/CameraRigTests.swift`, `ios/ZoomTownUITests/RaceFlowTests.swift`
 
 **Interfaces:**
 
 - Produces: `struct CameraRig { func transform(car: CarState, speed: Float, boost: Bool, calm: Bool) -> (position: SIMD3<Float>, target: SIMD3<Float>, fov: Float) }`
-- Produces: `RaceView` with `@Bindable var session: RaceSession` and `RealityView`
+- Produces: `RaceView(session: RaceSession)` using SwiftUI `RealityView`; it replaces the temporary `.race` debug host.
 - Produces: HUD accessibility ids `hud.pause`, `hud.boost`, `hud.steerLeft`, `hud.steerRight`, `hud.speed`, `hud.lap`, `hud.balloons`
+- Consumes: `RaceSession.input`, `step(delta:)`, `carState`, `rivals`, `visibleBalloons`, `hud`, `countdown`, `phase`, `pause()`, `resume()`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -620,16 +622,16 @@ git commit -m "feat(ios): add realitykit scene spike"
 ```
 
 ```swift
-func testProfileToRaceShowsHUD() {
+func testRaceDemoShowsHUD() {
     let app = XCUIApplication()
+    app.launchArguments = ["-race-demo"]
     app.launch()
-    app.buttons["profile.star"].tap()
-    app.buttons["garage.go"].tap()
-    XCTAssertTrue(app.otherElements["tutorial.root"].waitForExistence(timeout: 10))
-    app.buttons["tutorial.skip"].tap()
     XCTAssertTrue(app.buttons["hud.boost"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["hud.pause"].exists)
 }
 ```
+
+The full profile -> garage -> tutorial -> HUD flow belongs to Tasks 10 and 17; the profile and garage screens are placeholders until then.
 
 - [ ] **Step 2: Run to verify failure**
 
@@ -638,6 +640,8 @@ Run unit and UI focused tests; expected FAIL.
 - [ ] **Step 3: Implement the loop, camera and HUD**
 
 Run `SceneEvents.Update` with a 50 ms delta clamp. Camera: 4.8 m above, 8.5 m behind, 68 degree FOV, 71 boost, 65 calm; yaw ease 0.18 s; look-ahead about 9 m. HUD uses SwiftUI over RealityView; controls sit inside safe areas; pause is top-right; boost is above the steer row. The speedometer is an arc with digits; the ribbon is a Canvas with player and rival dots.
+
+Task 8 replaces the temporary `.race` debug host with `RaceView`; do not build the real profile, garage or tutorial screens yet. Add a DEBUG-only `-race-demo` launch argument that starts Sunny Town with Bear so the HUD test can run before Task 10. Pass advanced drag as `dx / 64` without applying the dead zone in the UI; `CarPhysics` owns the dead zone. Use RealityView only; there is no ARView or AR session. The session's `input` is set before each step; the camera entity and car/rival/balloon entities are updated from `RaceSession` each frame.
 
 - [ ] **Step 4: Run to verify pass, then commit**
 
