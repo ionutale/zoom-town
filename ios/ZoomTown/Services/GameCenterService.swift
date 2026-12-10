@@ -1,5 +1,6 @@
 import Foundation
 import GameKit
+import UIKit
 
 /// The Game Center contract the app talks to.
 ///
@@ -9,7 +10,13 @@ import GameKit
 @MainActor
 protocol GameCenterServicing {
     var isAuthenticated: Bool { get }
+    /// The controller GameKit offers when a sign-in can be completed. It is
+    /// only presented after an explicit Settings tap, never at launch.
+    var signInController: UIViewController? { get }
     func authenticate() async
+    /// Presents a stored GameKit sign-in controller. A no-op when there is
+    /// none, so a stalled authentication can never strand the Settings tap.
+    func presentSignIn()
     func report(_ id: AchievementID)
     func submit(bestStars: Int)
 }
@@ -21,6 +28,7 @@ protocol GameCenterServicing {
 @MainActor
 protocol GameCenterBackend: AnyObject {
     var isAuthenticated: Bool { get }
+    var signInController: UIViewController? { get }
     func authenticate() async
     func report(_ id: AchievementID) async throws
     func submit(bestStars: Int) async throws
@@ -41,16 +49,21 @@ final class GameCenterService: GameCenterServicing {
 
     private let backend: GameCenterBackend
     private let defaults: UserDefaults
+    private let present: @MainActor (UIViewController) -> Void
     private var isFlushing = false
 
     var isAuthenticated: Bool { backend.isAuthenticated }
 
+    var signInController: UIViewController? { backend.signInController }
+
     init(
         backend: GameCenterBackend? = nil,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        present: (@MainActor (UIViewController) -> Void)? = nil
     ) {
         self.backend = backend ?? GameKitBackend()
         self.defaults = defaults
+        self.present = present ?? GameCenterPresenter.present
     }
 
     /// The leaderboard accepts 0–3 stars. A corrupt or future save cannot push
@@ -68,6 +81,14 @@ final class GameCenterService: GameCenterServicing {
         await backend.authenticate()
         guard backend.isAuthenticated else { return }
         await flushPending()
+    }
+
+    /// User-initiated only. GameKit passes its sign-in controller through the
+    /// authentication handler; presenting it is what completes initialization,
+    /// so dropping it would leave a signed-out child with a dead row.
+    func presentSignIn() {
+        guard let signInController else { return }
+        present(signInController)
     }
 
     func report(_ id: AchievementID) {
@@ -167,6 +188,7 @@ final class GameCenterService: GameCenterServicing {
 /// Game Center row opens Apple's own dashboard, which handles a sign-in.
 @MainActor
 final class GameKitBackend: GameCenterBackend {
+    private(set) var signInController: UIViewController?
     private var authWaiters: [CheckedContinuation<Void, Never>] = []
     private var hasAnswered = false
     private var isWatching = false
@@ -181,10 +203,12 @@ final class GameKitBackend: GameCenterBackend {
             authWaiters.append(continuation)
             guard !isWatching else { return }
             isWatching = true
-            GKLocalPlayer.local.authenticateHandler = { [weak self] _, _ in
-                // GameKit calls this handler on the main thread.
+            GKLocalPlayer.local.authenticateHandler = { [weak self] controller, _ in
+                // GameKit calls this handler on the main thread. The offered
+                // controller is stored rather than presented so launch stays
+                // silent; an explicit Settings tap can present it.
                 MainActor.assumeIsolated {
-                    self?.authenticationAnswered()
+                    self?.authenticationAnswered(with: controller)
                 }
             }
         }
@@ -206,7 +230,10 @@ final class GameKitBackend: GameCenterBackend {
         )
     }
 
-    private func authenticationAnswered() {
+    private func authenticationAnswered(with controller: UIViewController?) {
+        if let controller {
+            signInController = controller
+        }
         hasAnswered = true
         let waiters = authWaiters
         authWaiters.removeAll()

@@ -348,9 +348,25 @@ final class AppModel {
 
     // MARK: - Game Center
 
+    /// The Settings Game Center row. It never awaits authentication: when
+    /// GameKit has already offered a sign-in controller it is presented at
+    /// once, otherwise Apple's dashboard opens immediately. The status refresh
+    /// runs afterwards, so a stalled GameKit callback cannot strand the tap.
+    func openGameCenter() {
+        if !gameCenter.isAuthenticated, gameCenter.signInController != nil {
+            gameCenter.presentSignIn()
+        } else {
+            showGameCenter = true
+        }
+
+        Task { [weak self] in
+            await self?.startGameCenter()
+        }
+    }
+
     /// Silent authentication, queue flush and the active profile's best-stars
-    /// submission. RootView calls it at launch and Settings calls it before
-    /// opening Apple's dashboard. The game is already playable; nothing waits.
+    /// submission. RootView calls it at launch and Settings calls it after an
+    /// explicit Game Center tap. The game is already playable; nothing waits.
     func startGameCenter() async {
         await gameCenter.authenticate()
         gameCenterAuthenticated = gameCenter.isAuthenticated
@@ -490,6 +506,10 @@ final class AppModel {
         save.profiles[slot] = profile
         persist()
         pendingTrophy = true
+        // The trophy is "seen" here as well as after a race, so report the
+        // badge at the moment it is surfaced. The service dedupes, and a
+        // signed-out child's badge is queued like any other.
+        gameCenter.report(.trophy)
     }
 
     func dismissPendingTrophy() {

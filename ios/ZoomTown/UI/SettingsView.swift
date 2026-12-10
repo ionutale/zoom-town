@@ -259,14 +259,9 @@ struct SettingsView: View {
     private var gameCenterRow: some View {
         Button {
             model.audio.play(.click)
-            if model.gameCenterAuthenticated {
-                model.showGameCenter = true
-            } else {
-                Task {
-                    await model.startGameCenter()
-                    model.showGameCenter = true
-                }
-            }
+            // Never await authentication here: a stalled GameKit callback must
+            // not leave the "Sign in" row doing nothing.
+            model.openGameCenter()
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "gamecontroller.fill")

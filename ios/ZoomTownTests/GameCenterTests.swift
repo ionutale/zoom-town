@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import ZoomTown
 
 /// The optional Game Center layer: the race-to-achievement mapping, the
@@ -266,6 +267,89 @@ import Testing
         #expect(backend.submitted == [1])
     }
 
+    // MARK: - Settings entry and purchase trophy
+
+    @Test func signedOutSettingsTapPresentsTheStoredSignInController() throws {
+        let suite = "zoomtown.tests.gamecenter.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let backend = FakeGameCenterBackend(isAuthenticated: false)
+        let controller = UIViewController()
+        backend.signInController = controller
+        var presented: [UIViewController] = []
+        let service = GameCenterService(
+            backend: backend,
+            defaults: defaults,
+            present: { presented.append($0) }
+        )
+        let model = AppModel(
+            store: InMemorySaveStore(),
+            storeService: FakeStoreService(entitlement: .free),
+            gameCenter: service
+        )
+
+        // The tap is synchronous: GameKit's controller is presented without
+        // waiting on `authenticate()` to finish.
+        model.openGameCenter()
+
+        #expect(presented.count == 1)
+        #expect(presented.first === controller)
+        #expect(model.showGameCenter == false)
+    }
+
+    @Test func signedOutSettingsTapOpensTheDashboardWhenNoControllerIsReady() {
+        let backend = FakeGameCenterBackend(isAuthenticated: false)
+        let service = GameCenterService(backend: backend)
+        let model = AppModel(
+            store: InMemorySaveStore(),
+            storeService: FakeStoreService(entitlement: .free),
+            gameCenter: service
+        )
+
+        model.openGameCenter()
+
+        #expect(model.showGameCenter)
+    }
+
+    @Test func aTrophySurfacedByPurchaseReportsTrophyOnce() async throws {
+        let suite = "zoomtown.tests.gamecenter.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        // Signed out: the purchase-trophy badge must queue like any other.
+        let backend = FakeGameCenterBackend(isAuthenticated: false)
+        let service = GameCenterService(backend: backend, defaults: defaults)
+        let profile = makeProfile(stars: 3, trophySeen: false)
+        let store = InMemorySaveStore(raw: try save(profile).encoded())
+        let storeService = FakeStoreService(entitlement: .free)
+        storeService.purchaseResult = .full
+        let model = AppModel(
+            store: store,
+            storeService: storeService,
+            gameCenter: service
+        )
+        model.selectProfile(slot: 0)
+        #expect(model.pendingTrophy == false)
+
+        await model.purchaseFullGame()
+
+        #expect(model.pendingTrophy)
+        #expect(model.save.profiles[0]?.trophySeen == true)
+        #expect(service.pendingAchievements == [.trophy])
+
+        backend.isAuthenticated = true
+        await service.authenticate()
+        #expect(backend.reported == [.trophy])
+
+        // Surfacing again after the sheet closes must not report twice.
+        model.dismissPendingTrophy()
+        model.applyEntitlement(.full)
+        await service.flushPending()
+        #expect(backend.reported == [.trophy])
+        #expect(service.pendingAchievements.isEmpty)
+    }
+
     // MARK: - Helpers
 
     private func save(_ profile: Profile) -> SaveData {
@@ -300,6 +384,7 @@ enum FakeGameCenterError: Error, Equatable {
 @MainActor
 final class FakeGameCenterBackend: GameCenterBackend {
     var isAuthenticated: Bool
+    var signInController: UIViewController?
     var reportError: Error?
     var submitError: Error?
 
