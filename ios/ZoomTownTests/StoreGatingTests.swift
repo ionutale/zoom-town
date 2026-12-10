@@ -210,6 +210,29 @@ import Testing
         #expect(product["displayPrice"] as? String == "2.99")
     }
 
+    /// A manual Run with the StoreKit configuration can leave "full" in the
+    /// simulator's entitlement cache. Tests inject their own free store, so
+    /// that cached tier must not leak into the free-tier assertions.
+    @Test func injectedFreeStoreWinsOverACachedFullTier() throws {
+        let suite = "zoomtown.tests.entitlement.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set(Entitlement.full.rawValue, forKey: StoreService.entitlementCacheKey)
+        #expect(StoreService.cachedEntitlement(in: defaults) == .full)
+
+        let profile = makeProfile(stars: 2, car: .cat, track: .snowTown)
+        let store = InMemorySaveStore(raw: try save(profile).encoded())
+        let model = AppModel(
+            store: store,
+            storeService: FakeStoreService(entitlement: .free)
+        )
+
+        #expect(model.entitlement == .free)
+        #expect(model.save.profiles[0]?.selectedCar == .bear)
+        #expect(model.save.profiles[0]?.selectedTrack == .sunnyTown)
+    }
+
     // MARK: - Helpers
 
     private func save(_ profile: Profile) -> SaveData {

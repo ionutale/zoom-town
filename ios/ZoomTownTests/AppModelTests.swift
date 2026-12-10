@@ -6,7 +6,7 @@ import Testing
 @Suite @MainActor struct AppModelTests {
     @Test func createProfileUsesTheAvatarSlotAndPersists() {
         let store = InMemorySaveStore()
-        let model = AppModel(store: store)
+        let model = makeModel(store: store)
 
         model.createProfile(avatar: .flower)
 
@@ -20,7 +20,7 @@ import Testing
 
     @Test func tappingAnOccupiedSlotSelectsItAgain() {
         let store = InMemorySaveStore()
-        let model = AppModel(store: store)
+        let model = makeModel(store: store)
         model.createProfile(avatar: .star)
         model.route = .profiles
         model.activeSlot = nil
@@ -34,7 +34,7 @@ import Testing
 
     @Test func lockedCarAndTrackCannotBeSelectedInTheFreeTier() {
         let store = InMemorySaveStore()
-        let model = AppModel(store: store)
+        let model = makeModel(store: store)
         model.createProfile(avatar: .star)
 
         model.selectCar(.cat)
@@ -48,7 +48,7 @@ import Testing
 
     @Test func settingsAndTutorialPersist() {
         let store = InMemorySaveStore()
-        let model = AppModel(store: store)
+        let model = makeModel(store: store)
         model.createProfile(avatar: .moon)
 
         model.markTutorialSeen()
@@ -67,7 +67,7 @@ import Testing
 
     @Test func resetClearsOneSlotAndLeavesTheOthersAlone() {
         let store = InMemorySaveStore()
-        let model = AppModel(store: store)
+        let model = makeModel(store: store)
         model.createProfile(avatar: .star)
         model.createProfile(avatar: .flower)
 
@@ -82,13 +82,22 @@ import Testing
 
     @Test func aRelaunchedModelReadsTheSameProfiles() {
         let store = InMemorySaveStore()
-        let first = AppModel(store: store)
+        let first = makeModel(store: store)
         first.createProfile(avatar: .flower)
 
-        let second = AppModel(store: store)
+        let second = makeModel(store: store)
 
         #expect(second.route == .profiles)
         #expect(second.activeSlot == nil)
         #expect(second.save.profiles[1]?.avatar == .flower)
+    }
+
+    /// Every model test injects its own free store. A cached Full tier in the
+    /// simulator's `UserDefaults` must never decide what these tests can select.
+    private func makeModel(store: InMemorySaveStore) -> AppModel {
+        AppModel(
+            store: store,
+            storeService: FakeStoreService(entitlement: .free)
+        )
     }
 }

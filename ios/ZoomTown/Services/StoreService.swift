@@ -53,6 +53,13 @@ final class StoreService: StoreServicing, EntitlementObserving, FullGamePricing 
     private(set) var entitlement: Entitlement
     var onEntitlementChange: ((Entitlement) -> Void)?
 
+    /// The last known tier used for the first frame, before StoreKit answers.
+    static func cachedEntitlement(in defaults: UserDefaults) -> Entitlement {
+        Entitlement(
+            rawValue: defaults.string(forKey: entitlementCacheKey) ?? ""
+        ) ?? .free
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
@@ -64,9 +71,7 @@ final class StoreService: StoreServicing, EntitlementObserving, FullGamePricing 
         }
         #endif
 
-        entitlement = Entitlement(
-            rawValue: defaults.string(forKey: Self.entitlementCacheKey) ?? ""
-        ) ?? .free
+        entitlement = Self.cachedEntitlement(in: defaults)
 
         // Keep the entitlement current for Family Sharing purchases and
         // refunds that arrive while the app is running.
