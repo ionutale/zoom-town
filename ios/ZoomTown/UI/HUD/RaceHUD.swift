@@ -9,6 +9,8 @@ struct RaceHUD: View {
     let phase: RacePhase
     let countdown: Int
     let boosting: Bool
+    var lang: Lang = .it
+    var calm: Bool = false
     let onPause: () -> Void
 
     private let totalBalloons = StarRules.totalBalloons
@@ -16,6 +18,27 @@ struct RaceHUD: View {
 
     var body: some View {
         ZStack {
+            // A soft top and bottom scrim keeps the cream HUD cards readable
+            // over bright sky and road without moving any control.
+            VStack {
+                LinearGradient(
+                    colors: [Tokens.ink.opacity(0.26), .clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 150)
+                Spacer(minLength: 0)
+                LinearGradient(
+                    colors: [.clear, Tokens.ink.opacity(0.22)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 190)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+
             VStack(spacing: 0) {
                 topBar
                 Spacer(minLength: 0)
@@ -31,7 +54,8 @@ struct RaceHUD: View {
                 TrackRibbon(
                     playerProgress: hud.playerProgress,
                     rivals: hud.rivals,
-                    carID: carID
+                    carID: carID,
+                    lang: lang
                 )
                 .frame(width: layout.width, height: layout.height)
                 .position(x: layout.centerX, y: layout.centerY)
@@ -39,15 +63,20 @@ struct RaceHUD: View {
             .ignoresSafeArea()
             .allowsHitTesting(false)
 
-            Speedometer(speedKPH: hud.speedKPH, boosting: boosting)
-                .padding(.trailing, 16)
-                .padding(.bottom, 128)
-                .frame(
-                    maxWidth: .infinity,
-                    maxHeight: .infinity,
-                    alignment: .bottomTrailing
-                )
-                .allowsHitTesting(false)
+            Speedometer(
+                speedKPH: hud.speedKPH,
+                boosting: boosting,
+                lang: lang,
+                calm: calm
+            )
+            .padding(.trailing, 16)
+            .padding(.bottom, 136)
+            .frame(
+                maxWidth: .infinity,
+                maxHeight: .infinity,
+                alignment: .bottomTrailing
+            )
+            .allowsHitTesting(false)
 
             if phase == .countdown {
                 countdownBadge
@@ -103,8 +132,10 @@ struct RaceHUD: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("hud.balloons")
-        .accessibilityLabel("Balloons")
-        .accessibilityValue("\(hud.balloons) of \(totalBalloons)")
+        .accessibilityLabel(L10n.key(.balloons, lang: lang))
+        .accessibilityValue(
+            L10n.format(.a11yCountValue, lang: lang, hud.balloons, totalBalloons)
+        )
     }
 
     private var lapPips: some View {
@@ -128,8 +159,10 @@ struct RaceHUD: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("hud.lap")
-        .accessibilityLabel("Lap")
-        .accessibilityValue("\(hud.lap) of \(totalLaps)")
+        .accessibilityLabel(L10n.key(.lap, lang: lang))
+        .accessibilityValue(
+            L10n.format(.a11yCountValue, lang: lang, hud.lap, totalLaps)
+        )
     }
 
     private var pauseButton: some View {
@@ -152,22 +185,26 @@ struct RaceHUD: View {
         .frame(width: 64, height: 64)
         .contentShape(Circle())
         .accessibilityIdentifier("hud.pause")
-        .accessibilityLabel("Pause")
+        .accessibilityLabel(L10n.key(.a11yPause, lang: lang))
     }
 
     // MARK: - Badges
 
     private var countdownBadge: some View {
-        Text(countdown == 0 ? "GO" : "\(countdown)")
+        Text(countdown == 0 ? L10n.key(.hudGo, lang: lang) : "\(countdown)")
             .font(Theme.Typography.title(110))
             .foregroundStyle(Tokens.cream)
             .shadow(color: Tokens.ink.opacity(0.55), radius: 0, x: 0, y: 7)
             .accessibilityIdentifier("hud.countdown")
-            .accessibilityLabel(countdown == 0 ? "Go" : "\(countdown)")
+            .accessibilityLabel(
+                countdown == 0
+                    ? L10n.key(.hudGo, lang: lang)
+                    : "\(countdown)"
+            )
     }
 
     private var autopilotBadge: some View {
-        Text("AUTO")
+        Text(L10n.key(.hudAuto, lang: lang))
             .font(Theme.Typography.heading(15))
             .tracking(1.5)
             .foregroundStyle(Tokens.ink)
@@ -177,7 +214,7 @@ struct RaceHUD: View {
             .overlay(Capsule().stroke(Tokens.ink, lineWidth: 2))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.top, 78)
-            .accessibilityLabel("Auto steering")
+            .accessibilityLabel(L10n.key(.autoSteering, lang: lang))
     }
 }
 

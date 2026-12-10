@@ -11,7 +11,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["settings.open"].waitForExistence(timeout: 10))
         app.buttons["settings.open"].tap()
         XCTAssertTrue(app.staticTexts["settings.title"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["settings.lang.it"].value as? String, "Selected")
+        XCTAssertEqual(app.buttons["settings.lang.it"].value as? String, "Selezionato")
 
         app.buttons["settings.lang.en"].tap()
         let music = app.sliders["settings.music"]
@@ -54,7 +54,7 @@ final class SettingsTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.buttons["profile.star"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons["profile.star"].value as? String, "New profile")
+        XCTAssertEqual(app.buttons["profile.star"].value as? String, "Nuovo profilo")
         app.buttons["profile.star"].tap()
 
         XCTAssertTrue(app.buttons["garage.back"].waitForExistence(timeout: 10))
@@ -72,12 +72,12 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(app.buttons["settings.reset.0"].waitForExistence(timeout: 3))
 
         app.buttons["settings.close"].tap()
-        XCTAssertEqual(app.buttons["profile.star"].value as? String, "New profile")
+        XCTAssertEqual(app.buttons["profile.star"].value as? String, "Nuovo profilo")
 
         app.terminate()
         app.launchArguments = []
         app.launch()
         XCTAssertTrue(app.buttons["profile.star"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons["profile.star"].value as? String, "New profile")
+        XCTAssertEqual(app.buttons["profile.star"].value as? String, "Nuovo profilo")
     }
 }

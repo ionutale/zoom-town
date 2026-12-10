@@ -4,6 +4,7 @@ import SwiftUI
 /// a child needs. There is deliberately no purchase prompt here.
 struct ResultsView: View {
     let result: RaceResult
+    var lang: Lang = .it
     let onAgain: () -> Void
     let onHome: () -> Void
 
@@ -13,7 +14,7 @@ struct ResultsView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 16) {
-                StarRowView(stars: result.stars, size: 58)
+                StarRowView(stars: result.stars, size: 58, lang: lang)
 
                 HStack(spacing: 8) {
                     BalloonMarkView()
@@ -29,20 +30,27 @@ struct ResultsView: View {
                         .foregroundStyle(Tokens.inkSoft)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("Balloons")
-                .accessibilityValue("\(result.balloons) of \(StarRules.totalBalloons)")
+                .accessibilityLabel(L10n.key(.balloons, lang: lang))
+                .accessibilityValue(
+                    L10n.format(
+                        .a11yBalloonTally,
+                        lang: lang,
+                        result.balloons,
+                        StarRules.totalBalloons
+                    )
+                )
 
                 HStack(spacing: 22) {
                     actionButton(
                         systemName: "arrow.counterclockwise",
-                        title: "Again",
+                        title: L10n.key(.resultsAgain, lang: lang),
                         identifier: "results.again",
                         color: Tokens.teal,
                         action: onAgain
                     )
                     actionButton(
                         systemName: "house.fill",
-                        title: "Home",
+                        title: L10n.key(.resultsHome, lang: lang),
                         identifier: "results.home",
                         color: Tokens.yellow,
                         action: onHome
@@ -61,6 +69,7 @@ struct ResultsView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("results.root")
+        .accessibilityLabel(L10n.key(.resultsTitle, lang: lang))
     }
 
     private func actionButton(
@@ -70,7 +79,10 @@ struct ResultsView: View {
         color: Color,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button {
+            Haptics.light()
+            action()
+        } label: {
             VStack(spacing: 6) {
                 Image(systemName: systemName)
                     .font(.system(size: 28, weight: .heavy))

@@ -42,6 +42,7 @@ struct TrackRibbon: View {
     let playerProgress: Float
     let rivals: [RivalDot]
     let carID: CarID
+    var lang: Lang = .it
 
     var body: some View {
         Canvas { context, size in
@@ -109,8 +110,14 @@ struct TrackRibbon: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("hud.progress")
-        .accessibilityLabel("Race progress")
-        .accessibilityValue("\(Int(min(max(playerProgress, 0), 1) * 100)) percent")
+        .accessibilityLabel(L10n.key(.a11yRaceProgress, lang: lang))
+        .accessibilityValue(
+            L10n.format(
+                .a11yPercent,
+                lang: lang,
+                Int(min(max(playerProgress, 0), 1) * 100)
+            )
+        )
     }
 
     /// The player's dot uses the car's palette, matching `hud.carColor` on the

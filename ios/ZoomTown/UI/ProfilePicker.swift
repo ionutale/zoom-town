@@ -5,6 +5,8 @@ import SwiftUI
 struct ProfilePicker: View {
     let model: AppModel
 
+    private var lang: Lang { model.settings.lang }
+
     var body: some View {
         ZStack {
             Theme.skyGradient
@@ -13,7 +15,7 @@ struct ProfilePicker: View {
             VStack(spacing: 30) {
                 title
                 slots
-                Text("Pick your shape")
+                Text(L10n.key(.pickShape, lang: lang))
                     .font(Theme.Typography.body(18))
                     .foregroundStyle(Theme.Colors.textOnDark)
             }
@@ -39,6 +41,7 @@ struct ProfilePicker: View {
             .lineSpacing(-6)
             .shadow(color: Theme.Colors.shadow, radius: 0, x: 0, y: 6)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel("Zoom Town")
             .accessibilityIdentifier("ZoomTown.Title")
     }
 
@@ -55,9 +58,10 @@ struct ProfilePicker: View {
             ? model.save.profiles[slot]
             : nil
         return Button {
+            Haptics.light()
             model.audio.play(.click)
             model.audio.play(
-                .voice(voiceID: "pick_driver", lang: model.settings.lang)
+                .voice(voiceID: "pick_driver", lang: lang)
             )
             if profile == nil {
                 model.createProfile(avatar: avatar)
@@ -68,7 +72,7 @@ struct ProfilePicker: View {
             VStack(spacing: 8) {
                 avatarDisc(avatar: avatar, isNew: profile == nil)
                 if let profile {
-                    StarRowView(stars: profile.bestStars, size: 18)
+                    StarRowView(stars: profile.bestStars, size: 18, lang: lang)
                 } else {
                     Circle()
                         .fill(Tokens.teal)
@@ -85,8 +89,12 @@ struct ProfilePicker: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("profile.\(avatar.rawValue)")
-        .accessibilityLabel(avatarName(avatar))
-        .accessibilityValue(profile == nil ? "New profile" : "\(profile?.bestStars ?? 0) stars")
+        .accessibilityLabel(L10n.avatarName(avatar, lang: lang))
+        .accessibilityValue(
+            profile == nil
+                ? L10n.key(.newProfile, lang: lang)
+                : L10n.format(.a11yStars, lang: lang, profile?.bestStars ?? 0)
+        )
     }
 
     private func avatarDisc(avatar: AvatarID, isNew: Bool) -> some View {
@@ -117,6 +125,7 @@ struct ProfilePicker: View {
 
     private var settingsButton: some View {
         Button {
+            Haptics.light()
             model.audio.play(.click)
             model.openSettings(returnTo: .profiles)
         } label: {
@@ -134,15 +143,8 @@ struct ProfilePicker: View {
         .frame(width: 64, height: 64)
         .contentShape(Circle())
         .accessibilityIdentifier("settings.open")
-        .accessibilityLabel("Settings")
-    }
-
-    private func avatarName(_ avatar: AvatarID) -> String {
-        switch avatar {
-        case .star: "Star"
-        case .flower: "Flower"
-        case .moon: "Moon"
-        }
+        .accessibilityLabel(L10n.key(.settings, lang: lang))
+        .accessibilityHint(L10n.key(.a11yOpensSettings, lang: lang))
     }
 
     private func avatarColor(_ avatar: AvatarID) -> Color {
@@ -193,6 +195,7 @@ struct AvatarIconView: View {
 struct StarRowView: View {
     let stars: Int
     let size: CGFloat
+    var lang: Lang = .it
 
     var body: some View {
         HStack(spacing: size * 0.18) {
@@ -208,8 +211,8 @@ struct StarRowView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Stars")
-        .accessibilityValue("\(stars) of 3")
+        .accessibilityLabel(L10n.key(.stars, lang: lang))
+        .accessibilityValue(L10n.format(.a11yStarsValue, lang: lang, stars))
     }
 }
 

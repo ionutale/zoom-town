@@ -7,6 +7,7 @@ import SwiftUI
 /// what is happening without ever asking a child to do anything.
 struct CloudStatusView: View {
     let status: CloudSaveStatus
+    var lang: Lang = .it
 
     var body: some View {
         HStack(spacing: 12) {
@@ -16,7 +17,7 @@ struct CloudStatusView: View {
                 .frame(width: 38, height: 38)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("iCloud")
+                Text(L10n.key(.icloud, lang: lang))
                     .font(Theme.Typography.heading(18))
                     .foregroundStyle(Tokens.ink)
                 Text(detail)
@@ -41,7 +42,7 @@ struct CloudStatusView: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("settings.icloud")
-        .accessibilityLabel("iCloud")
+        .accessibilityLabel(L10n.key(.icloud, lang: lang))
         .accessibilityValue(detail)
     }
 
@@ -63,17 +64,17 @@ struct CloudStatusView: View {
 
     private var badge: String {
         switch status {
-        case .available: "On"
-        case .unavailable: "Paused"
-        case .off: "Off"
+        case .available: L10n.key(.onState, lang: lang)
+        case .unavailable: L10n.key(.paused, lang: lang)
+        case .off: L10n.key(.offState, lang: lang)
         }
     }
 
     private var detail: String {
         switch status {
-        case .available: "Progress saved to iCloud"
-        case .unavailable: "iCloud is unavailable right now"
-        case .off: "Off, progress stays on this iPhone"
+        case .available: L10n.key(.cloudSaved, lang: lang)
+        case .unavailable: L10n.key(.cloudUnavailable, lang: lang)
+        case .off: L10n.key(.cloudLocalOnly, lang: lang)
         }
     }
 }

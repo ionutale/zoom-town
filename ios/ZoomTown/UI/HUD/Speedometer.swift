@@ -7,6 +7,8 @@ struct Speedometer: View {
     let speedKPH: Int
     let boosting: Bool
     var maxSpeed: Int = 60
+    var lang: Lang = .it
+    var calm: Bool = false
 
     private var clamped: Int {
         min(max(speedKPH, 0), maxSpeed)
@@ -40,9 +42,9 @@ struct Speedometer: View {
                     .foregroundStyle(Tokens.ink)
                     .monospacedDigit()
                     .accessibilityIdentifier("hud.speed")
-                    .accessibilityLabel("Speed")
-                    .accessibilityValue("\(clamped) kilometres per hour")
-                Text("KM/H")
+                    .accessibilityLabel(L10n.key(.speed, lang: lang))
+                    .accessibilityValue(L10n.format(.a11ySpeed, lang: lang, clamped))
+                Text(L10n.key(.hudKmh, lang: lang))
                     .font(Theme.Typography.body(8))
                     .tracking(1.2)
                     .foregroundStyle(Tokens.inkSoft)
@@ -52,7 +54,7 @@ struct Speedometer: View {
         .frame(width: 104, height: 82)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Tokens.cream.opacity(0.88))
+                .fill(Tokens.cream.opacity(0.94))
                 .shadow(color: Tokens.shadow, radius: 0, x: 0, y: 4)
         )
         .overlay(
@@ -60,7 +62,7 @@ struct Speedometer: View {
                 .stroke(Tokens.white.opacity(0.55), lineWidth: 2)
         )
         .scaleEffect(boosting ? 1.06 : 1)
-        .animation(.easeOut(duration: 0.18), value: boosting)
+        .animation(calm ? nil : .easeOut(duration: 0.18), value: boosting)
         .allowsHitTesting(false)
     }
 }

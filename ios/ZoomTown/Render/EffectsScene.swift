@@ -39,13 +39,19 @@ final class EffectsScene {
     private let ringMesh = EffectsScene.makePopRing()
     private let sparks: [Spark]
     private let rings: [Ring]
+    private let reducedMotion: Bool
     private var nextSpark = 0
     private var nextRing = 0
 
     var activeParticles: Int { sparks.reduce(0) { $0 + ($1.active ? 1 : 0) } }
     var activeRings: Int { rings.reduce(0) { $0 + ($1.active ? 1 : 0) } }
 
-    init(poolSize: Int = 64, ringPoolSize: Int = 4) {
+    init(
+        poolSize: Int = 64,
+        ringPoolSize: Int = 4,
+        reducedMotion: Bool = false
+    ) {
+        self.reducedMotion = reducedMotion
         root.name = "Effects"
 
         var sparkPool: [Spark] = []
@@ -75,9 +81,11 @@ final class EffectsScene {
     }
 
     /// A balloon pop: one white/gold ring and seven sparks in the balloon's
-    /// colour alternating with gold.
+    /// colour alternating with gold. Calm mode keeps the ring as functional
+    /// pickup feedback but skips the travelling sparks.
     func pop(position: SIMD3<Float>, color: SIMD4<Float>) {
         spawnRing(at: position)
+        guard !reducedMotion else { return }
         for index in 0..<7 {
             let angle = Float(index) / 7 * 2 * .pi + .random(in: 0...0.4)
             spawnSpark(
@@ -95,8 +103,10 @@ final class EffectsScene {
     }
 
     /// The finish-line and trophy confetti cannon: eighteen sparks in gold,
-    /// pink, teal and cream.
+    /// pink, teal and cream. Reduced motion removes it entirely rather than
+    /// sending particles across the screen.
     func confettiBurst(position: SIMD3<Float>) {
+        guard !reducedMotion else { return }
         let colors = [
             RenderPalette.gold,
             RenderPalette.pink,

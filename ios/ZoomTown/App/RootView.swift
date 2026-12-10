@@ -27,11 +27,16 @@ struct RootView: View {
             // The trophy can be pending from a free-tier three-star run then a
             // purchase. It is shown once, above whichever screen is open.
             if model.pendingTrophy {
-                TrophyView(onClose: {
-                    model.dismissPendingTrophy()
-                })
+                TrophyView(
+                    lang: model.settings.lang,
+                    calm: model.settings.reducedMotion,
+                    onClose: {
+                        model.dismissPendingTrophy()
+                    }
+                )
             }
         }
+        .environment(\.locale, Locale(identifier: model.settings.lang.rawValue))
         .sheet(
             isPresented: Binding(
                 get: { model.showFullGame },

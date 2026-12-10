@@ -7,17 +7,22 @@ struct FullGameView: View {
     let model: AppModel
 
     private var unlocked: Bool { model.entitlement == .full }
+    private var lang: Lang { model.settings.lang }
 
     private var priceText: String {
-        if unlocked { return "Unlocked" }
+        if unlocked { return L10n.key(.unlocked, lang: lang) }
         if let price = model.fullGamePrice { return price }
-        return model.fullGameLoadFailed ? "Price unavailable" : "Loading price…"
+        return model.fullGameLoadFailed
+            ? L10n.key(.fullgamePriceUnavailable, lang: lang)
+            : L10n.key(.fullgameLoadingPrice, lang: lang)
     }
 
     private var buyTitle: String {
-        if unlocked { return "Unlocked" }
-        if let price = model.fullGamePrice { return "Buy for \(price)" }
-        return "Buy"
+        if unlocked { return L10n.key(.unlocked, lang: lang) }
+        if let price = model.fullGamePrice {
+            return L10n.format(.fullgameBuyFor, lang: lang, price)
+        }
+        return L10n.key(.fullgameBuy, lang: lang)
     }
 
     var body: some View {
@@ -38,14 +43,16 @@ struct FullGameView: View {
                             .overlay(Circle().stroke(Tokens.ink, lineWidth: 3))
                     )
 
-                Text(unlocked ? "Full game unlocked" : "Full game")
+                Text(unlocked
+                     ? L10n.key(.fullgameUnlockedTitle, lang: lang)
+                     : L10n.key(.fullgameTitle, lang: lang))
                     .font(Theme.Typography.title(32))
                     .foregroundStyle(Tokens.ink)
                     .multilineTextAlignment(.center)
 
                 Text(unlocked
-                     ? "All six tracks and all five cars are open for every child."
-                     : "One purchase opens all six tracks and all five cars. Stars and trophies stay with each child.")
+                     ? L10n.key(.fullgameUnlockedBody, lang: lang)
+                     : L10n.key(.fullgameLockedBody, lang: lang))
                     .font(Theme.Typography.body(17))
                     .foregroundStyle(Tokens.inkSoft)
                     .multilineTextAlignment(.center)
@@ -55,17 +62,18 @@ struct FullGameView: View {
 
                 if model.fullGameLoadFailed && !unlocked {
                     Button {
+                        Haptics.light()
                         Task { await model.loadFullGameProduct() }
                     } label: {
-                        Text("Try again")
+                        Text(L10n.key(.retry, lang: lang))
                             .font(Theme.Typography.heading(17))
                             .foregroundStyle(Tokens.blue)
-                            .frame(minHeight: 44)
+                            .frame(minHeight: 64)
                             .padding(.horizontal, 20)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("unlock.retry")
-                    .accessibilityLabel("Try loading the price again")
+                    .accessibilityLabel(L10n.key(.fullgameRetry, lang: lang))
                 }
 
                 if let message = model.storeMessage {
@@ -99,7 +107,7 @@ struct FullGameView: View {
 
     private var header: some View {
         HStack {
-            Text("For grown-ups")
+            Text(L10n.key(.fullgameParent, lang: lang))
                 .font(Theme.Typography.heading(15))
                 .foregroundStyle(Tokens.inkSoft)
                 .accessibilityIdentifier("unlock.parentLabel")
@@ -107,6 +115,7 @@ struct FullGameView: View {
             Spacer()
 
             Button {
+                Haptics.light()
                 model.audio.play(.click)
                 model.showFullGame = false
             } label: {
@@ -120,13 +129,13 @@ struct FullGameView: View {
             .frame(width: 64, height: 64)
             .contentShape(Circle())
             .accessibilityIdentifier("unlock.close")
-            .accessibilityLabel("Close")
+            .accessibilityLabel(L10n.key(.close, lang: lang))
         }
     }
 
     private var priceRow: some View {
         HStack(spacing: 12) {
-            Text("Price")
+            Text(L10n.key(.price, lang: lang))
                 .font(Theme.Typography.heading(18))
                 .foregroundStyle(Tokens.ink)
 
@@ -137,11 +146,11 @@ struct FullGameView: View {
                 .foregroundStyle(Tokens.ink)
                 .monospacedDigit()
                 .accessibilityIdentifier("unlock.price")
-                .accessibilityLabel("Price")
+                .accessibilityLabel(L10n.key(.price, lang: lang))
                 .accessibilityValue(priceText)
         }
         .padding(.horizontal, 18)
-        .frame(minHeight: 62)
+        .frame(minHeight: 64)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Tokens.white.opacity(0.85))
@@ -150,6 +159,7 @@ struct FullGameView: View {
 
     private var buyButton: some View {
         Button {
+            Haptics.light()
             Task { await model.purchaseFullGame() }
         } label: {
             Text(buyTitle)
@@ -173,27 +183,32 @@ struct FullGameView: View {
 
     private var restoreButton: some View {
         Button {
+            Haptics.light()
             Task { await model.restorePurchases() }
         } label: {
-            Text(model.storeBusy ? "Please wait…" : "Restore Purchases")
-                .font(Theme.Typography.heading(18))
-                .foregroundStyle(Tokens.blue)
-                .frame(minHeight: 56)
-                .padding(.horizontal, 24)
-                .background(Capsule().fill(Tokens.white.opacity(0.75)))
-                .overlay(Capsule().stroke(Tokens.blue.opacity(0.4), lineWidth: 2))
+            Text(
+                model.storeBusy
+                    ? L10n.key(.pleaseWait, lang: lang)
+                    : L10n.key(.restore, lang: lang)
+            )
+            .font(Theme.Typography.heading(18))
+            .foregroundStyle(Tokens.blue)
+            .frame(minHeight: 64)
+            .padding(.horizontal, 24)
+            .background(Capsule().fill(Tokens.white.opacity(0.75)))
+            .overlay(Capsule().stroke(Tokens.blue.opacity(0.4), lineWidth: 2))
         }
         .buttonStyle(.plain)
         .disabled(model.storeBusy)
         .accessibilityIdentifier("unlock.restore")
-        .accessibilityLabel("Restore Purchases")
+        .accessibilityLabel(L10n.key(.restore, lang: lang))
     }
 
     private var familySharingNote: some View {
         HStack(spacing: 8) {
             Image(systemName: "person.2.fill")
                 .font(.system(size: 15, weight: .semibold))
-            Text("Family Sharing: one purchase can be shared with your family.")
+            Text(L10n.key(.fullgameFamilySharing, lang: lang))
                 .font(Theme.Typography.body(14))
                 .multilineTextAlignment(.center)
         }

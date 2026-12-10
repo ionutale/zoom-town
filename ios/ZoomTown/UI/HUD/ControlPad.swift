@@ -50,6 +50,7 @@ struct ControlPad: View {
     let charges: Int
     let enabled: Bool
     var advanced: Bool = false
+    var lang: Lang = .it
 
     private let maxCharges = CarTuning.maxCharges
 
@@ -68,14 +69,14 @@ struct ControlPad: View {
                         direction: -1,
                         systemName: "chevron.left",
                         identifier: "hud.steerLeft",
-                        label: "Steer left"
+                        label: L10n.key(.a11ySteerLeft, lang: lang)
                     )
                     Spacer(minLength: 0)
                     steerButton(
                         direction: 1,
                         systemName: "chevron.right",
                         identifier: "hud.steerRight",
-                        label: "Steer right"
+                        label: L10n.key(.a11ySteerRight, lang: lang)
                     )
                 }
             }
@@ -109,12 +110,15 @@ struct ControlPad: View {
                 .shadow(color: Tokens.shadow, radius: 0, x: 0, y: 2)
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Boost charges")
-        .accessibilityValue("\(charges) of \(maxCharges)")
+        .accessibilityLabel(L10n.key(.a11yBoostCharges, lang: lang))
+        .accessibilityValue(
+            L10n.format(.a11yCountValue, lang: lang, charges, maxCharges)
+        )
     }
 
     private var boostButton: some View {
         Button {
+            Haptics.medium()
             controls.requestBoost()
         } label: {
             Image(systemName: "bolt.fill")
@@ -136,8 +140,10 @@ struct ControlPad: View {
         .contentShape(Circle())
         .opacity(enabled ? 1 : 0.6)
         .accessibilityIdentifier("hud.boost")
-        .accessibilityLabel("Boost")
-        .accessibilityValue("\(charges) charges")
+        .accessibilityLabel(L10n.key(.a11yBoost, lang: lang))
+        .accessibilityValue(
+            L10n.format(.a11yCountValue, lang: lang, charges, maxCharges)
+        )
     }
 
     private func steerButton(
@@ -207,6 +213,13 @@ private struct HoldSteerButton: View {
 
     private func press(_ down: Bool) {
         guard enabled else { return }
-        controls.steer = down ? direction : 0
+        if down {
+            if controls.steer != direction {
+                Haptics.light()
+            }
+            controls.steer = direction
+        } else {
+            controls.steer = 0
+        }
     }
 }

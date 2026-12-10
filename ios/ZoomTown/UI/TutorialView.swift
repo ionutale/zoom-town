@@ -33,6 +33,7 @@ struct TutorialView: View {
                     .foregroundStyle(Tokens.ink)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 280)
+                    .accessibilityIdentifier("tutorial.caption")
 
                 HStack {
                     HStack(spacing: 7) {
@@ -42,19 +43,24 @@ struct TutorialView: View {
                                 .frame(width: 10, height: 10)
                         }
                     }
+                    .accessibilityHidden(true)
 
                     Spacer()
 
                     Button(action: next) {
                         HStack(spacing: 6) {
-                            Text(step < 2 ? "Next" : "Start")
-                                .font(Theme.Typography.heading(18))
+                            Text(
+                                step < 2
+                                    ? L10n.key(.next, lang: lang)
+                                    : L10n.key(.startRacing, lang: lang)
+                            )
+                            .font(Theme.Typography.heading(18))
                             Image(systemName: step < 2 ? "chevron.right" : "play.fill")
                                 .font(.system(size: 17, weight: .heavy))
                         }
                         .foregroundStyle(Tokens.ink)
                         .padding(.horizontal, 18)
-                        .frame(height: 58)
+                        .frame(height: 64)
                         .background(
                             Capsule()
                                 .fill(Tokens.gold)
@@ -63,7 +69,11 @@ struct TutorialView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("tutorial.next")
-                    .accessibilityLabel(step < 2 ? "Next" : "Start racing")
+                    .accessibilityLabel(
+                        step < 2
+                            ? L10n.key(.next, lang: lang)
+                            : L10n.key(.startRacing, lang: lang)
+                    )
                 }
             }
             .padding(22)
@@ -75,6 +85,7 @@ struct TutorialView: View {
             )
             .overlay(alignment: .topTrailing) {
                 Button {
+                    Haptics.light()
                     audio?.play(.click)
                     onDone()
                 } label: {
@@ -92,12 +103,16 @@ struct TutorialView: View {
                 .frame(width: 64, height: 64)
                 .contentShape(Circle())
                 .accessibilityIdentifier("tutorial.skip")
-                .accessibilityLabel("Skip tutorial")
+                .accessibilityLabel(L10n.key(.skipTutorial, lang: lang))
                 .offset(x: 6, y: -10)
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tutorial.root")
+        .accessibilityLabel(L10n.key(.tutorialTitle, lang: lang))
+        .accessibilityValue(
+            L10n.format(.a11yTutorialStep, lang: lang, step + 1)
+        )
         .onAppear {
             startThumb()
             speakCurrentStep()
@@ -246,18 +261,22 @@ struct TutorialView: View {
     private var caption: String {
         switch step {
         case 0:
-            return advanced ? "Slide your thumb to steer" : "Hold left or right to steer"
+            return L10n.key(
+                advanced ? .tutorialCaptionDrag : .tutorialCaptionSteer,
+                lang: lang
+            )
         case 1:
-            return "Collect balloons to earn boosts"
+            return L10n.key(.tutorialCaptionBoost, lang: lang)
         default:
-            return "Collect all the balloons for three stars"
+            return L10n.key(.tutorialCaptionStars, lang: lang)
         }
     }
 
     private func next() {
+        Haptics.light()
         audio?.play(.click)
         if step < 2 {
-            withAnimation(Theme.Motion.pop) {
+            withAnimation(Theme.Motion.pop(calm: calm)) {
                 step += 1
             }
             speakCurrentStep()

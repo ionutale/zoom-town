@@ -4,6 +4,8 @@ import SwiftUI
 /// that first earns it under the Full unlock, and `trophySeen` is persisted, so
 /// this card appears once per profile.
 struct TrophyView: View {
+    var lang: Lang = .it
+    var calm: Bool = false
     let onClose: () -> Void
 
     @State private var arrived = false
@@ -18,21 +20,24 @@ struct TrophyView: View {
                     .font(.system(size: 104, weight: .bold))
                     .foregroundStyle(Tokens.gold)
                     .shadow(color: Theme.Colors.shadow, radius: 0, x: 0, y: 7)
-                    .scaleEffect(arrived ? 1 : 0.4)
-                    .rotationEffect(.degrees(arrived ? 0 : -16))
+                    .scaleEffect(arrived || calm ? 1 : 0.4)
+                    .rotationEffect(.degrees(arrived || calm ? 0 : -16))
 
-                Text("Trophy!")
+                Text(L10n.key(.trophyTitle, lang: lang))
                     .font(Theme.Typography.title(38))
                     .foregroundStyle(Tokens.ink)
 
-                Text("Three stars. Zoom Town is proud of you.")
+                Text(L10n.key(.trophyBody, lang: lang))
                     .font(Theme.Typography.body(17))
                     .foregroundStyle(Tokens.inkSoft)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 250)
 
-                Button(action: onClose) {
-                    Text("Hooray")
+                Button {
+                    Haptics.light()
+                    onClose()
+                } label: {
+                    Text(L10n.key(.trophyClose, lang: lang))
                         .font(Theme.Typography.heading(21))
                         .foregroundStyle(Tokens.cream)
                         .padding(.horizontal, 34)
@@ -45,7 +50,7 @@ struct TrophyView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("trophy.close")
-                .accessibilityLabel("Close trophy")
+                .accessibilityLabel(L10n.key(.trophyCloseLabel, lang: lang))
             }
             .padding(26)
             .frame(maxWidth: 330)
@@ -57,9 +62,15 @@ struct TrophyView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("trophy.root")
+        .accessibilityLabel(L10n.key(.trophyTitle, lang: lang))
         .onAppear {
-            withAnimation(Theme.Motion.arrive) {
+            Haptics.success()
+            if calm {
                 arrived = true
+            } else {
+                withAnimation(Theme.Motion.arrive) {
+                    arrived = true
+                }
             }
         }
     }

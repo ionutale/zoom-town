@@ -17,21 +17,27 @@ enum Theme {
     enum Typography {
         // Fredoka ships as a variable TTF under the OFL and is registered in
         // Info.plist. Custom fonts fall back to the system font if loading
-        // fails, so the name is safe on a fresh simulator install.
-        private static func fredoka(_ size: CGFloat, weight: Font.Weight) -> Font {
-            .custom("Fredoka", size: size).weight(weight)
+        // fails, so the name is safe on a fresh simulator install. Each style
+        // is relative to a system text style, so Dynamic Type still grows the
+        // copy where the fixed-size layout allows it.
+        private static func fredoka(
+            _ size: CGFloat,
+            weight: Font.Weight,
+            relativeTo style: Font.TextStyle
+        ) -> Font {
+            .custom("Fredoka", size: size, relativeTo: style).weight(weight)
         }
 
         static func title(_ size: CGFloat) -> Font {
-            fredoka(size, weight: .bold)
+            fredoka(size, weight: .bold, relativeTo: .title)
         }
 
         static func heading(_ size: CGFloat) -> Font {
-            fredoka(size, weight: .semibold)
+            fredoka(size, weight: .semibold, relativeTo: .headline)
         }
 
         static func body(_ size: CGFloat) -> Font {
-            fredoka(size, weight: .medium)
+            fredoka(size, weight: .medium, relativeTo: .body)
         }
     }
 
@@ -53,6 +59,20 @@ enum Theme {
 
         static var arrive: Animation {
             .timingCurve(0.34, 1.56, 0.64, 1, duration: Tokens.Duration.arrive)
+        }
+
+        /// Reduced motion removes the animation entirely. A shorter animation
+        /// still moves, so calm mode returns `nil` and the state lands at once.
+        static func fast(calm: Bool) -> Animation? {
+            calm ? nil : fast
+        }
+
+        static func pop(calm: Bool) -> Animation? {
+            calm ? nil : pop
+        }
+
+        static func arrive(calm: Bool) -> Animation? {
+            calm ? nil : arrive
         }
     }
 

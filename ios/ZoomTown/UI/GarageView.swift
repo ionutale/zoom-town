@@ -9,6 +9,8 @@ struct GarageView: View {
 
     @State private var showTutorial = false
 
+    private var lang: Lang { model.settings.lang }
+
     var body: some View {
         ZStack {
             Theme.skyGradient
@@ -62,7 +64,11 @@ struct GarageView: View {
 
     private func header(profile: Profile) -> some View {
         HStack(spacing: 12) {
-            roundButton(systemName: "chevron.left", identifier: "garage.back", label: "Back") {
+            roundButton(
+                systemName: "chevron.left",
+                identifier: "garage.back",
+                label: L10n.key(.back, lang: lang)
+            ) {
                 model.route = .profiles
             }
 
@@ -70,7 +76,7 @@ struct GarageView: View {
                 AvatarIconView(avatar: profile.avatar, size: 30)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(Tokens.white))
-                StarRowView(stars: profile.bestStars, size: 20)
+                StarRowView(stars: profile.bestStars, size: 20, lang: lang)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -79,12 +85,18 @@ struct GarageView: View {
                     .fill(Tokens.cream.opacity(0.86))
             )
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Your stars")
-            .accessibilityValue("\(profile.bestStars) of 3")
+            .accessibilityLabel(L10n.key(.yourStars, lang: lang))
+            .accessibilityValue(
+                L10n.format(.a11yStarsValue, lang: lang, profile.bestStars)
+            )
 
             Spacer(minLength: 0)
 
-            roundButton(systemName: "gearshape.fill", identifier: "settings.open", label: "Settings") {
+            roundButton(
+                systemName: "gearshape.fill",
+                identifier: "settings.open",
+                label: L10n.key(.settings, lang: lang)
+            ) {
                 model.openSettings(returnTo: .garage)
             }
         }
@@ -109,6 +121,7 @@ struct GarageView: View {
         let unlocked = availableCars(for: model.entitlement).contains(id)
         let isSelected = profile.selectedCar == id
         return Button {
+            Haptics.light()
             model.audio.play(.click)
             if unlocked {
                 model.selectCar(id)
@@ -121,7 +134,7 @@ struct GarageView: View {
                     .frame(width: 78, height: 54)
                     .opacity(unlocked ? 1 : 0.5)
 
-                Text(id.displayName)
+                Text(id.displayName(lang))
                     .font(Theme.Typography.heading(14))
                     .foregroundStyle(Tokens.ink)
                     .lineLimit(1)
@@ -149,17 +162,27 @@ struct GarageView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("garage.car.\(id.rawValue)")
-        .accessibilityLabel(id.displayName)
-        .accessibilityValue(unlocked ? (isSelected ? "Selected" : "") : "Locked")
+        .accessibilityLabel(id.displayName(lang))
+        .accessibilityValue(
+            unlocked
+                ? (isSelected
+                    ? L10n.key(.selected, lang: lang)
+                    : L10n.key(.notSelected, lang: lang))
+                : L10n.key(.locked, lang: lang)
+        )
+        .accessibilityHint(
+            unlocked ? "" : L10n.key(.a11yOpensFullGame, lang: lang)
+        )
     }
 
     private var trackSection: some View {
         VStack(spacing: 2) {
-            Text("Circuit")
+            Text(L10n.key(.circuit, lang: lang))
                 .font(Theme.Typography.heading(16))
                 .foregroundStyle(Tokens.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 20)
+                .accessibilityAddTraits(.isHeader)
 
             TrackPicker(model: model)
         }
@@ -167,6 +190,7 @@ struct GarageView: View {
 
     private var fullGameCard: some View {
         Button {
+            Haptics.light()
             model.audio.play(.click)
             model.showFullGame = true
         } label: {
@@ -177,17 +201,17 @@ struct GarageView: View {
                     .frame(width: 34, height: 34)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Full game")
+                    Text(L10n.key(.fullGame, lang: lang))
                         .font(Theme.Typography.heading(16))
                         .foregroundStyle(Tokens.ink)
-                    Text("All six tracks and five cars")
+                    Text(L10n.key(.allTracksAndCars, lang: lang))
                         .font(Theme.Typography.body(12))
                         .foregroundStyle(Tokens.inkSoft)
                 }
 
                 Spacer(minLength: 6)
 
-                Text(model.fullGamePrice ?? "View")
+                Text(model.fullGamePrice ?? L10n.key(.view, lang: lang))
                     .font(Theme.Typography.heading(15))
                     .foregroundStyle(Tokens.ink)
                     .monospacedDigit()
@@ -205,13 +229,16 @@ struct GarageView: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
+        .frame(minHeight: 64)
         .accessibilityIdentifier("unlock.fullGame")
-        .accessibilityLabel("Full game")
-        .accessibilityValue("Locked")
+        .accessibilityLabel(L10n.key(.fullGame, lang: lang))
+        .accessibilityValue(L10n.key(.locked, lang: lang))
+        .accessibilityHint(L10n.key(.a11yOpensFullGame, lang: lang))
     }
 
     private var goButton: some View {
         Button {
+            Haptics.light()
             guard let profile = model.activeProfile else { return }
             if profile.tutorialSeen {
                 model.startRace()
@@ -239,7 +266,7 @@ struct GarageView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("garage.go")
-        .accessibilityLabel("Go")
+        .accessibilityLabel(L10n.key(.go, lang: lang))
         .padding(.top, 2)
     }
 
@@ -249,7 +276,10 @@ struct GarageView: View {
         label: String,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button {
+            Haptics.light()
+            action()
+        } label: {
             Image(systemName: systemName)
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(Tokens.ink)
@@ -358,14 +388,8 @@ private struct FaceMark: View {
 }
 
 extension CarID {
-    var displayName: String {
-        switch self {
-        case .bear: "Bear"
-        case .bunny: "Bunny"
-        case .fox: "Fox"
-        case .cat: "Cat"
-        case .polarBear: "Polar Bear"
-        }
+    func displayName(_ lang: Lang) -> String {
+        L10n.carName(self, lang: lang)
     }
 
     var color: Color {

@@ -461,7 +461,7 @@ final class AppModel {
                 showFullGame = false
             }
         } catch {
-            storeMessage = "The purchase could not be completed. Please try again."
+            storeMessage = L10n.key(.storeError, lang: settings.lang)
         }
     }
 
@@ -477,10 +477,10 @@ final class AppModel {
             if updated == .full {
                 showFullGame = false
             } else {
-                storeMessage = "No purchase was found for this Apple Account."
+                storeMessage = L10n.key(.noPurchase, lang: settings.lang)
             }
         } catch {
-            storeMessage = "Restore could not be completed. Please try again."
+            storeMessage = L10n.key(.restoreError, lang: settings.lang)
         }
     }
 

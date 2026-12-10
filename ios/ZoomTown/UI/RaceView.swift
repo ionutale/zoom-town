@@ -72,7 +72,8 @@ struct RaceView: View {
             if advanced {
                 AdvancedDragSurface(
                     controls: controls,
-                    enabled: phase == .racing
+                    enabled: phase == .racing,
+                    lang: lang
                 )
             }
 
@@ -82,7 +83,10 @@ struct RaceView: View {
                 phase: phase,
                 countdown: session.countdown,
                 boosting: driver.boosting,
+                lang: lang,
+                calm: calm,
                 onPause: {
+                    Haptics.light()
                     controls.releaseSteering()
                     session.pause()
                 }
@@ -92,7 +96,8 @@ struct RaceView: View {
                 controls: controls,
                 charges: hud.boostCharges,
                 enabled: phase == .racing,
-                advanced: advanced
+                advanced: advanced,
+                lang: lang
             )
 
             if phase == .paused {
@@ -110,6 +115,7 @@ struct RaceView: View {
                 } else {
                     PauseMenu(
                         sound: sound,
+                        lang: lang,
                         onResume: {
                             controls.releaseSteering()
                             session.resume()
@@ -132,14 +138,19 @@ struct RaceView: View {
             if phase == .finished, let result {
                 ResultsView(
                     result: result,
+                    lang: lang,
                     onAgain: restart,
                     onHome: goHome
                 )
 
                 if showTrophy {
-                    TrophyView(onClose: {
-                        showTrophy = false
-                    })
+                    TrophyView(
+                        lang: lang,
+                        calm: calm,
+                        onClose: {
+                            showTrophy = false
+                        }
+                    )
                 }
             }
         }
@@ -159,17 +170,23 @@ struct RaceView: View {
         .onChange(of: session.hud.balloons) { old, new in
             guard new > old else { return }
             audio?.play(.pop)
+            Haptics.medium()
         }
         .onChange(of: session.railContactCount) { old, new in
             guard new > old else { return }
             audio?.play(.rail)
+            Haptics.soft()
         }
         .onChange(of: session.bumpCount) { old, new in
             guard new > old else { return }
             audio?.play(.bump)
+            Haptics.soft()
         }
         .onChange(of: driver.boosting) { _, boosting in
-            if boosting { audio?.play(.boost) }
+            if boosting {
+                audio?.play(.boost)
+                Haptics.medium()
+            }
         }
         .onChange(of: session.hud.speedKPH) { _, speed in
             guard session.phase == .racing else { return }
@@ -319,6 +336,7 @@ struct RaceView: View {
 private struct AdvancedDragSurface: View {
     let controls: RaceControls
     let enabled: Bool
+    var lang: Lang = .it
 
     var body: some View {
         Color.clear
@@ -338,8 +356,11 @@ private struct AdvancedDragSurface: View {
                     }
             )
             .allowsHitTesting(enabled)
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("hud.advancedDrag")
-            .accessibilityLabel("Drag to steer")
+            .accessibilityLabel(L10n.key(.hudAdvancedDrag, lang: lang))
+            .accessibilityHint(L10n.key(.a11yDragToSteer, lang: lang))
     }
 }
 
@@ -393,7 +414,7 @@ final class RaceSceneDriver {
         }
 
         let scene = makeRaceScene(track: track, car: session.carID)
-        let effects = EffectsScene()
+        let effects = EffectsScene(reducedMotion: calm)
         scene.addChild(effects.root)
         self.session = session
         self.track = track

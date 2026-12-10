@@ -10,6 +10,8 @@ struct TrackPicker: View {
         model.activeProfile?.selectedTrack ?? .sunnyTown
     }
 
+    private var lang: Lang { model.settings.lang }
+
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -28,6 +30,7 @@ struct TrackPicker: View {
         let unlocked = availableTracks(for: model.entitlement).contains(id)
         let isSelected = selected == id
         return Button {
+            Haptics.light()
             model.audio.play(.click)
             if unlocked {
                 model.selectTrack(id)
@@ -54,7 +57,7 @@ struct TrackPicker: View {
                     }
                 }
 
-                Text(id.displayName)
+                Text(id.displayName(lang))
                     .font(Theme.Typography.heading(10))
                     .foregroundStyle(Tokens.ink)
                     .lineLimit(1)
@@ -74,8 +77,17 @@ struct TrackPicker: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("garage.track.\(id.rawValue)")
-        .accessibilityLabel(id.displayName)
-        .accessibilityValue(unlocked ? (isSelected ? "Selected" : "") : "Locked")
+        .accessibilityLabel(id.displayName(lang))
+        .accessibilityValue(
+            unlocked
+                ? (isSelected
+                    ? L10n.key(.selected, lang: lang)
+                    : L10n.key(.notSelected, lang: lang))
+                : L10n.key(.locked, lang: lang)
+        )
+        .accessibilityHint(
+            unlocked ? "" : L10n.key(.a11yOpensFullGame, lang: lang)
+        )
     }
 }
 
@@ -142,14 +154,7 @@ struct TrackMiniMap: View {
 }
 
 extension TrackID {
-    var displayName: String {
-        switch self {
-        case .sunnyTown: "Sunny Town"
-        case .parkLoop: "Park Loop"
-        case .harborDash: "Harbor Dash"
-        case .dinoValley: "Dino Valley"
-        case .candyHills: "Candy Hills"
-        case .snowTown: "Snow Town"
-        }
+    func displayName(_ lang: Lang) -> String {
+        L10n.trackName(self, lang: lang)
     }
 }

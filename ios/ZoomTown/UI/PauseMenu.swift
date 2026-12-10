@@ -4,6 +4,7 @@ import SwiftUI
 /// It replaces the minimal Task 8 overlay; the race itself stays frozen behind.
 struct PauseMenu: View {
     let sound: Bool
+    var lang: Lang = .it
     let onResume: () -> Void
     let onRestart: () -> Void
     let onTutorial: () -> Void
@@ -16,11 +17,15 @@ struct PauseMenu: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 18) {
-                Text("Paused")
+                Text(L10n.key(.paused, lang: lang))
                     .font(Theme.Typography.title(30))
                     .foregroundStyle(Tokens.ink)
+                    .accessibilityAddTraits(.isHeader)
 
-                Button(action: onResume) {
+                Button {
+                    Haptics.light()
+                    onResume()
+                } label: {
                     Image(systemName: "play.fill")
                         .font(.system(size: 40, weight: .heavy))
                         .foregroundStyle(Tokens.ink)
@@ -36,31 +41,33 @@ struct PauseMenu: View {
                 .frame(width: 110, height: 110)
                 .contentShape(Circle())
                 .accessibilityIdentifier("pause.resume")
-                .accessibilityLabel("Resume")
+                .accessibilityLabel(L10n.key(.resume, lang: lang))
 
                 HStack(spacing: 12) {
                     smallButton(
                         systemName: "arrow.counterclockwise",
                         identifier: "pause.restart",
-                        label: "Restart",
+                        label: L10n.key(.restart, lang: lang),
                         action: onRestart
                     )
                     smallButton(
                         systemName: "questionmark",
                         identifier: "pause.tutorial",
-                        label: "Tutorial",
+                        label: L10n.key(.tutorial, lang: lang),
                         action: onTutorial
                     )
                     smallButton(
                         systemName: sound ? "speaker.wave.2.fill" : "speaker.slash.fill",
                         identifier: "pause.sound",
-                        label: sound ? "Mute sound" : "Unmute sound",
+                        label: sound
+                            ? L10n.key(.mute, lang: lang)
+                            : L10n.key(.unmute, lang: lang),
                         action: onSound
                     )
                     smallButton(
                         systemName: "house.fill",
                         identifier: "pause.home",
-                        label: "Back to garage",
+                        label: L10n.key(.home, lang: lang),
                         action: onHome
                     )
                 }
@@ -73,6 +80,8 @@ struct PauseMenu: View {
                     .shadow(color: Theme.Colors.shadow, radius: 14, x: 0, y: 8)
             )
         }
+        .accessibilityAddTraits(.isModal)
+        .accessibilityLabel(L10n.key(.paused, lang: lang))
     }
 
     private func smallButton(
@@ -81,7 +90,10 @@ struct PauseMenu: View {
         label: String,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button {
+            Haptics.light()
+            action()
+        } label: {
             Image(systemName: systemName)
                 .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(Tokens.ink)
