@@ -10,7 +10,7 @@ struct RootView: View {
         case .garage:
             RoutePlaceholder(title: "Garage")
         case .race:
-            RoutePlaceholder(title: "Race")
+            RealitySceneView(track: TrackCatalog.def(for: .sunnyTown), car: .bear)
         case .settings:
             RoutePlaceholder(title: "Settings")
         }
