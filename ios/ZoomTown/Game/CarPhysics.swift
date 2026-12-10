@@ -154,6 +154,17 @@ struct CarPhysics {
         state = .neutral
     }
 
+    /// Places the car on `track` at its current progress and lateral and faces
+    /// it along the road. `step` normally does this lazily on its first call;
+    /// the race session calls it at start so the countdown shows the real pose
+    /// and heading instead of the neutral +Z orientation.
+    mutating func spawn(on track: TrackDef) {
+        lastTrack = track
+        // Re-run the placement even if this value already stepped somewhere.
+        started = false
+        startIfNeeded(track: track)
+    }
+
     /// Adds one boost charge, capped at three. Balloon pickups call this.
     mutating func addCharge() {
         state.boostCharges = min(

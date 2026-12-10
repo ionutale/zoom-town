@@ -98,6 +98,68 @@ import Testing
         return session
     }
 
+    // MARK: - Spawn and countdown grid
+
+    private func startHeading(of track: TrackDef) -> Float {
+        let tangent = track.spline.sample(at: 0).tangent
+        return Float(atan2(Double(tangent.x), Double(tangent.z)))
+    }
+
+    @Test func startSpawnsTheCarAtTheTrackStartPose() {
+        for track in [testTrack, TrackCatalog.def(for: .sunnyTown)] {
+            let session = RaceSession()
+            session.start(track: track, car: .bear)
+
+            let expected = startHeading(of: track)
+            #expect(session.carState.progress == 0)
+            #expect(session.carState.lateral == 0)
+            #expect(abs(session.carState.heading - expected) < 0.0001)
+
+            // The countdown holds the pose and the first racing frame must not
+            // snap the car from +Z to the road tangent.
+            let startPose = session.carState.heading
+            for _ in 0..<60 { session.step(delta: step) }
+            #expect(session.phase == .racing)
+            #expect(abs(session.carState.heading - startPose) < 0.001)
+
+            session.step(delta: step)
+            #expect(abs(session.carState.heading - startPose) < 0.1)
+        }
+    }
+
+    @Test func startShowsTheRivalGridDuringCountdown() {
+        let session = RaceSession()
+        let track = testTrack
+        session.start(track: track, car: .bear)
+
+        #expect(session.phase == .countdown)
+        #expect(session.rivals.count == 3)
+
+        let gaps: [Float] = [5, 10, 15]
+        let lanes: [Float] = [-2.25, 0, 2.25]
+        for (index, rival) in session.rivals.enumerated() {
+            #expect(abs(rival.lane - lanes[index]) < 0.0001)
+            let expected = TrackSpline.wrap(gaps[index] / track.length)
+            #expect(abs(rival.progress - expected) < 0.0001)
+        }
+
+        // Race-progress dots start at zero, matching the web's subtraction of
+        // each rival's starting gap. The 3D states keep the 5/10/15 m head
+        // start asserted above.
+        #expect(session.hud.rivals.count == 3)
+        #expect(session.hud.rivals.allSatisfy { $0.progress == 0 })
+
+        let grid = session.rivals.map(\.progress)
+        for _ in 0..<60 { session.step(delta: step) }
+        #expect(session.phase == .racing)
+        #expect(session.rivals.map(\.progress) == grid)
+
+        session.step(delta: step)
+        for (index, rival) in session.rivals.enumerated() {
+            #expect(rival.progress > grid[index])
+        }
+    }
+
     // MARK: - Phase, laps and finish
 
     @Test func countdownThenThreeLapsFinishOnce() {

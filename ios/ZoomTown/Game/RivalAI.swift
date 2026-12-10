@@ -81,6 +81,16 @@ struct RivalAI {
         lastBump = nil
     }
 
+    /// Builds the starting field without advancing it and returns the three
+    /// poses. The rivals keep the 5/10/15 m head start from `RivalTuning`, so
+    /// the race session can show the grid during the countdown instead of an
+    /// empty road that pops in at GO.
+    mutating func grid(on track: TrackDef) -> [RivalState] {
+        lastBump = nil
+        startIfNeeded()
+        return states(track: track)
+    }
+
     /// Advances the field by `delta` seconds.
     ///
     /// The player's whole `CarState` is needed (rather than just progress) so

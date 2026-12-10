@@ -94,8 +94,12 @@ final class RaceSession {
         self.track = track
         carID = car
         physics = CarPhysics()
+        physics.spawn(on: track)
         rivalAI = RivalAI()
-        rivals = []
+        let grid = rivalAI.grid(on: track)
+        rivals = grid
+        rivalLaps = Array(repeating: 0, count: grid.count)
+        rivalLastProgress = grid.map(\.progress)
         balloons.reset()
 
         phase = .countdown
@@ -109,8 +113,6 @@ final class RaceSession {
         // The car spawns on the line at progress 0, so the first forward
         // movement is a real gain rather than a baseline sample.
         hasProgress = true
-        rivalLaps = []
-        rivalLastProgress = []
 
         finishedResult = nil
         recordedSave = nil
