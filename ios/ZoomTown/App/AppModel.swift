@@ -83,6 +83,12 @@ final class AppModel {
     @ObservationIgnored private let store: SaveStoring
     @ObservationIgnored private let storeService: StoreServicing
 
+    /// Settings live on this device only, so their writes are debounced rather
+    /// than hitting the disk (and the cloud) on every slider tick.
+    @ObservationIgnored private var settingsPersistTask: Task<Void, Never>?
+    @ObservationIgnored private var settingsDirty = false
+    private static let settingsDebounceMilliseconds = 350
+
     /// Set only by the DEBUG demo launch arguments. Both stay false in
     /// Release, where `DemoLaunch` does not even compile.
     @ObservationIgnored private var demoMode = false
@@ -347,17 +353,45 @@ final class AppModel {
 
     // MARK: - Settings
 
+    /// Changes a device setting now and schedules one save. A continuous
+    /// slider drag calls this on every tick; the debounce coalesces the run
+    /// into a single local write. Settings are local-only, so no cloud publish
+    /// is scheduled.
     func updateSettings(_ change: (inout Settings) -> Void) {
+        let previous = save.settings
         change(&save.settings)
-        persist()
+        guard save.settings != previous else { return }
         audio.apply(settings: save.settings)
+        scheduleSettingsPersist()
     }
 
     func setSound(_ sound: Bool) {
         guard save.settings.sound != sound else { return }
         save.settings.sound = sound
-        persist()
         audio.setMuted(!sound)
+        scheduleSettingsPersist()
+    }
+
+    /// Flushes a pending settings write. Called when Settings closes, when the
+    /// app leaves the foreground and by tests.
+    func commitSettings() {
+        settingsPersistTask?.cancel()
+        settingsPersistTask = nil
+        guard settingsDirty else { return }
+        settingsDirty = false
+        persist(publishingToCloud: false)
+    }
+
+    private func scheduleSettingsPersist() {
+        settingsDirty = true
+        settingsPersistTask?.cancel()
+        settingsPersistTask = Task { [weak self] in
+            try? await Task.sleep(
+                for: .milliseconds(Self.settingsDebounceMilliseconds)
+            )
+            guard let self, !Task.isCancelled else { return }
+            self.commitSettings()
+        }
     }
 
     func openSettings(returnTo: AppRoute) {
@@ -366,6 +400,7 @@ final class AppModel {
     }
 
     func closeSettings() {
+        commitSettings()
         route = settingsReturn
     }
 
@@ -791,7 +826,7 @@ final class AppModel {
         persist()
     }
 
-    private func persist() {
+    private func persist(publishingToCloud: Bool = true) {
         store.save(save)
         updateCloudMirror()
 
@@ -799,6 +834,8 @@ final class AppModel {
             lastPersistedLocal = save
             return
         }
+
+        guard publishingToCloud else { return }
 
         refreshCloudStatus()
         guard cloudStatus == .available, cloudIsReady else { return }

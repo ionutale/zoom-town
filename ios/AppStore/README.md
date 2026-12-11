@@ -11,11 +11,12 @@ AppStore/
     app.json                machine-readable app, store, IAP and Game Center fields
     en-US/                  deliver-compatible listing fields
     it/                     deliver-compatible listing fields
-    en-US/review_information/notes.txt
+    review_information/notes.txt   deliver review notes (not per locale)
   icon/zoom-town-icon.svg   icon source (rendered by scripts/generate-app-icon.sh)
   screenshots/              6.9-inch and 6.5-inch sets, IT and EN
   iap.md                    Full game product copy and manual setup
   game-center.md            best-stars leaderboard and seven achievements
+  sandbox-evidence.md       required signed-sandbox purchase/restore/refund record
   privacy-policy.md         content for https://aiu-media.com/zoom-town/privacy
   support.md                content for https://aiu-media.com/zoom-town/support
 ```
@@ -72,8 +73,12 @@ and support pages must be live before submission.**
 
 1. Confirm the team and app id. The current team in `project.yml` and
    `ExportOptions.plist` is `V3YLAFRD23`; this is the one open logistics item in
-   `SPEC.md` section 14. If the team changes, update `project.yml`,
-   `ExportOptions.plist`, `metadata/app.json` and this table before archiving.
+   `SPEC.md` section 14. A team change touches: `project.yml`,
+   `ExportOptions.plist`, `metadata/app.json`, the `TEAM_ID` constant in
+   `scripts/validate-metadata.py`, the `TEAM_ID` default in `scripts/archive.sh`
+   and this table. A version change also touches `MARKETING_VERSION`,
+   `CURRENT_PROJECT_VERSION`, `metadata/app.json` and the `VERSION` / `BUILD`
+   constants in the validator.
 2. In App Store Connect create a new iOS app:
    - Name: `Zoom Town`
    - Primary language: English (U.S.)
@@ -87,6 +92,12 @@ and support pages must be live before submission.**
    access. It has one in-app purchase.
 6. Set the price to **Free** and the availability to the intended storefronts.
    The US base price of the in-app purchase is **$2.99**.
+7. Set the App Store Connect **Copyright** field to `2026 AIU Media` (or the
+   legal entity that owns the app) and answer **Content Rights** with "The app
+   contains no third-party content; AIU Media owns all rights." The app bundles
+   only original code-built art, original voice/SFX and the OFL-licensed
+   Fredoka font (`ZoomTown/Resources/Fonts/OFL.txt`). These are App Store
+   Connect fields, not repo metadata; re-check them on every new app record.
 
 ## 2. Host the privacy and support pages
 
@@ -116,9 +127,10 @@ Follow `iap.md`. In short:
   `Full Game`, US price **$2.99**, **Family Sharing on**.
 - English and Italian display name and description are in `iap.md` and
   `metadata/app.json`.
-- Upload a review screenshot of the real Full game sheet. Capture it from an
-  Xcode run with the `ZoomTown.storekit` configuration, never with a hardcoded
-  or unavailable price. See `screenshots/README.md`.
+- Upload a review screenshot of the real Full game sheet. `./scripts/capture-screenshots.sh`
+  writes `screenshots/{6.9-inch,6.5-inch}/{it,en}/07-full-game.png` with the
+  StoreKit `displayPrice` from `SKTestSession`; never use a hardcoded or
+  unavailable price. See `screenshots/README.md`.
 - Attach the purchase to version 1.0 and submit it with the build.
 - Test with a sandbox Apple ID: buy, restore, refund, re-lock, and a Family
   Sharing purchase from a second account.
@@ -154,14 +166,14 @@ fastlane deliver --app_identifier com.aiu-media.zoomtown \
   --api_key_path "$ASC_API_KEY_JSON"
 ```
 
-Screenshots are in `screenshots/6.9-inch/` (1320×2868, iPhone 17 Pro Max, iOS
-26.5) and `screenshots/6.5-inch/` (1242×2688, iPhone 11 Pro Max, iOS 18.5), each
-with `it/` and `en/` sets of six PNGs. They contain no alpha, no device frame
-and no marketing text. Upload the matching set for each store language; see
-`screenshots/README.md` for the shot list and regeneration command.
-
-The Full game sheet is deliberately absent from the set. Capture it manually
-from a StoreKit-enabled run so the real price is visible.
+Screenshots are in `screenshots/6.9-inch/` (1320×2868, iPhone 16 Pro Max, iOS
+18.5) and `screenshots/6.5-inch/` (1242×2688, iPhone 11 Pro Max, iOS 18.5), each
+with `it/` and `en/` sets of seven PNGs. They contain no alpha, no device frame
+and no marketing text. The seventh shot is the Full game sheet with the live
+StoreKit `displayPrice`; it is produced by `StoreKitScreenshotTests` inside the
+capture script, not by a manual Xcode run. Upload the matching set for each
+store language; see `screenshots/README.md` for the shot list and regeneration
+command.
 
 ## 6. Archive and upload
 
@@ -234,11 +246,15 @@ this packet.
 ## 8. Submit for review
 
 - [ ] Build attached to version 1.0; export compliance answered.
+- [ ] `sandbox-evidence.md` completed on a signed build with a sandbox account:
+      buy, reinstall, restore, refund, re-lock and stars preserved.
 - [ ] Privacy policy and support URLs live and load.
 - [ ] Privacy label = Data Not Collected; no tracking.
 - [ ] IAP attached, Family Sharing on, review screenshot uploaded.
 - [ ] Seven achievements and the leaderboard created and localized.
-- [ ] Review notes from `metadata/en-US/review_information/notes.txt` pasted in.
+- [ ] Review notes from `metadata/review_information/notes.txt` pasted in (the
+      `deliver`-compatible path).
+- [ ] Copyright and Content Rights set in App Store Connect (section 1 step 7).
 - [ ] App Review contact details filled in App Store Connect (not in this repo).
 - [ ] Trademark check for "Zoom Town" and "Zoom" completed outside this repo.
 - [ ] No `.p8`, key id, issuer id, password or provisioning profile tracked.

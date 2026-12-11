@@ -59,7 +59,12 @@ struct RootView: View {
         // the background. Re-read StoreKit on return instead of waiting for a
         // relaunch.
         .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .active else { return }
+            guard newPhase == .active else {
+                // A slider drag can end as the app backgrounds; never lose the
+                // last setting to the debounce window.
+                model.commitSettings()
+                return
+            }
             model.syncCloud()
             Task { await model.refreshEntitlement() }
         }

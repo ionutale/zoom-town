@@ -73,6 +73,12 @@ enum TrackContentKit {
         MeshBuilder.makeEntity(name: name, parts: parts, palette: .toyTown)
     }
 
+    /// Sky props are flat and bright: a lit white sphere turns grey on its
+    /// shaded side, which reads as a smoke cloud in the App Store capture.
+    static func mergedUnlit(_ name: String, _ parts: [MeshPart]) -> Entity {
+        MeshBuilder.makeEntity(name: name, parts: parts, palette: .unlit)
+    }
+
     /// A flat water or ground disc, used by the fountains, ponds and harbor.
     static func disc(
         radius: Float,
@@ -346,7 +352,7 @@ enum TrackContentKit {
                 )
             }
         }
-        return merged("Clouds", parts)
+        return mergedUnlit("Clouds", parts)
     }
 
     static func flowers(_ track: TrackDef, random: inout ContentRandom) -> Entity {

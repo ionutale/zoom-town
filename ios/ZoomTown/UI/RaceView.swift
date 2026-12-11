@@ -14,6 +14,7 @@ struct RaceView: View {
 
     @State private var controls = RaceControls()
     @State private var driver = RaceSceneDriver()
+    @State private var wakeLock = RaceWakeLock()
     @State private var result: RaceResult?
     @State private var showTrophy = false
     @State private var showTutorial = false
@@ -45,6 +46,9 @@ struct RaceView: View {
 
         ZStack {
             RealityView { content in
+                // `content` is an `inout` parameter, so copy the value before
+                // the escaping subscription factory captures it.
+                let sceneContent = content
                 let root = driver.attach(
                     session: session,
                     track: track,
@@ -52,20 +56,22 @@ struct RaceView: View {
                     calm: calm,
                     advancedDriving: advanced
                 )
-                content.add(root)
+                sceneContent.add(root)
 
                 #if DEBUG
                 print("[Race] \(RenderStats.measure(root).summary)")
                 #endif
 
-                let subscription = content.subscribe(
-                    to: SceneEvents.Update.self
-                ) { event in
-                    MainActor.assumeIsolated {
-                        driver.tick(delta: event.deltaTime)
+                driver.startSubscribing { tick in
+                    let subscription = sceneContent.subscribe(
+                        to: SceneEvents.Update.self
+                    ) { event in
+                        MainActor.assumeIsolated {
+                            tick(event.deltaTime)
+                        }
                     }
+                    return { subscription.cancel() }
                 }
-                driver.hold(subscription: subscription)
             }
             .ignoresSafeArea()
 
@@ -156,12 +162,23 @@ struct RaceView: View {
         }
         .background(Tokens.sky)
         .onAppear {
+            // A disappear/reappear pair cancels the update subscription;
+            // resume it before the first frame of the new appearance.
+            driver.resume()
+            wakeLock.update(
+                phase: session.phase,
+                sceneActive: scenePhase == .active
+            )
             if session.phase == .finished {
                 finalizeRace()
             }
             startAudioForCurrentPhase()
         }
         .onChange(of: session.phase) { oldPhase, newPhase in
+            wakeLock.update(
+                phase: newPhase,
+                sceneActive: scenePhase == .active
+            )
             handlePhaseChange(from: oldPhase, to: newPhase)
         }
         .onChange(of: session.countdown) { old, new in
@@ -203,8 +220,10 @@ struct RaceView: View {
                 controls.releaseSteering()
                 session.pause()
             }
+            wakeLock.update(phase: session.phase, sceneActive: newPhase == .active)
         }
         .onDisappear {
+            wakeLock.release()
             driver.stop()
             audio?.stopMusic()
             audio?.stopEngine()
@@ -390,7 +409,9 @@ final class RaceSceneDriver {
     @ObservationIgnored private var elapsed: Float = 0
     @ObservationIgnored private var confettiFired = false
     @ObservationIgnored private var rig: CameraRig?
-    @ObservationIgnored private var subscription: EventSubscription?
+    @ObservationIgnored private var cancelSubscription: (() -> Void)?
+    @ObservationIgnored private var subscriptionFactory:
+        ((@escaping (Double) -> Void) -> () -> Void)?
     @ObservationIgnored private var calm = false
     @ObservationIgnored private var advancedDriving = false
 
@@ -442,14 +463,34 @@ final class RaceSceneDriver {
         return scene
     }
 
-    /// Retains the update subscription for as long as the view exists.
-    func hold(subscription: EventSubscription) {
-        self.subscription = subscription
+    /// Whether an update subscription is currently installed. Exposed for the
+    /// disappear/reappear regression test; the renderer only reads it in DEBUG.
+    var isSubscribed: Bool { cancelSubscription != nil }
+
+    /// Installs the per-frame subscription. The factory receives the delta
+    /// handler and is retained so a view that disappears and reappears can
+    /// subscribe again after `stop()`. The handler holds the driver weakly, so
+    /// the stored factory cannot create a retain cycle.
+    func startSubscribing(
+        _ factory: @escaping (@escaping (Double) -> Void) -> () -> Void
+    ) {
+        subscriptionFactory = factory
+        resume()
     }
 
+    /// Re-subscribes after a previous `stop()` when the view appears again.
+    /// Calling it while subscribed is a no-op.
+    func resume() {
+        guard cancelSubscription == nil, let subscriptionFactory else { return }
+        cancelSubscription = subscriptionFactory { [weak self] delta in
+            self?.tick(delta: delta)
+        }
+    }
+
+    /// Cancels the frame loop. The factory stays so `resume()` can restore it.
     func stop() {
-        subscription?.cancel()
-        subscription = nil
+        cancelSubscription?()
+        cancelSubscription = nil
     }
 
     /// One frame: apply the child's controls, advance the race, then render the

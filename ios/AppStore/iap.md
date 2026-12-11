@@ -13,7 +13,7 @@ the real store; this file is the copy to paste there.
 | Family Sharing | **On** |
 | Subscription | None |
 | Review screenshot | Full game sheet, captured from a StoreKit-enabled run |
-| Review notes | See `metadata/en-US/review_information/notes.txt` |
+| Review notes | See `metadata/review_information/notes.txt` |
 
 ## Localizations
 

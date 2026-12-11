@@ -57,6 +57,8 @@ import Testing
             $0.musicVolume = 0.4
             $0.advancedDriving = true
         }
+        // Settings writes are debounced; closing the screen flushes them.
+        model.commitSettings()
 
         let saved = store.load()
         #expect(saved.profiles[2]?.tutorialSeen == true)

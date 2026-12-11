@@ -48,6 +48,11 @@ struct SettingsView: View {
         .task {
             await model.loadFullGameProduct()
         }
+        .onDisappear {
+            // The close button commits too; this covers a swipe-back or a
+            // programmatic route change.
+            model.commitSettings()
+        }
         .sheet(
             isPresented: Binding(
                 get: { model.showGameCenter },

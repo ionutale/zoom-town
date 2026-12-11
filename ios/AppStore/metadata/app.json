@@ -162,7 +162,7 @@
   "screenshots": {
     "6.9-inch": {
       "size": "1320x2868",
-      "simulator": "iPhone 17 Pro Max, iOS 26.5",
+      "simulator": "iPhone 16 Pro Max, iOS 18.5",
       "locales": ["it", "en"],
       "files": [
         "01-snow-town-garage.png",
@@ -170,7 +170,8 @@
         "03-sunny-town-race.png",
         "04-results.png",
         "05-trophy.png",
-        "06-profiles.png"
+        "06-profiles.png",
+        "07-full-game.png"
       ]
     },
     "6.5-inch": {
@@ -183,13 +184,14 @@
         "03-sunny-town-race.png",
         "04-results.png",
         "05-trophy.png",
-        "06-profiles.png"
+        "06-profiles.png",
+        "07-full-game.png"
       ]
     }
   },
   "review": {
     "demo_account_required": false,
-    "notes": "en-US/review_information/notes.txt",
+    "notes": "review_information/notes.txt",
     "contact_url": "https://aiu-media.com/zoom-town/support"
   }
 }

@@ -75,6 +75,7 @@ SCREENSHOT_NAMES = (
     "04-results.png",
     "05-trophy.png",
     "06-profiles.png",
+    "07-full-game.png",
 )
 ANALYTICS_MARKERS = (
     "FirebaseAnalytics",
@@ -211,16 +212,18 @@ def check_metadata() -> list[tuple[str, dict[str, int]]]:
 
         rows.append((locale, counts))
 
-    review_notes = METADATA / "en-US" / "review_information" / "notes.txt"
-    notes = read_text(review_notes, "en-US review notes")
+    # fastlane deliver reads review information from metadata/review_information,
+    # not from a locale folder.
+    review_notes = METADATA / "review_information" / "notes.txt"
+    notes = read_text(review_notes, "review notes")
     if notes:
         for needle in (IAP_ID, LEADERBOARD_ID, "2.99", "Family Sharing", *ACHIEVEMENT_IDS):
             if needle not in notes:
-                fail(f"en-US review notes do not mention {needle}")
+                fail(f"review notes do not mention {needle}")
         if "no ads" not in notes.lower():
-            fail("en-US review notes must state that the app has no ads")
+            fail("review notes must state that the app has no ads")
         if "no analytics" not in notes.lower():
-            fail("en-US review notes must state that the app has no analytics")
+            fail("review notes must state that the app has no analytics")
 
     return rows
 
@@ -457,7 +460,7 @@ def check_screenshots(manifest: dict) -> None:
             continue
         width, height = int(size_match.group(1)), int(size_match.group(2))
         if spec.get("files") != list(SCREENSHOT_NAMES):
-            fail(f"{size_name}: app.json files must list the six screenshot names in order")
+            fail(f"{size_name}: app.json files must list the seven screenshot names in order")
         for locale in spec.get("locales", []):
             folder = APPSTORE / "screenshots" / size_name / locale
             if not folder.is_dir():
@@ -465,7 +468,7 @@ def check_screenshots(manifest: dict) -> None:
                 continue
             actual = sorted(path.name for path in folder.glob("*.png"))
             if actual != sorted(SCREENSHOT_NAMES):
-                fail(f"{size_name}/{locale}: expected six named PNGs, found {actual}")
+                fail(f"{size_name}/{locale}: expected seven named PNGs, found {actual}")
             for name in SCREENSHOT_NAMES:
                 info = png_info(folder / name, f"{size_name}/{locale}/{name}")
                 if info is None:

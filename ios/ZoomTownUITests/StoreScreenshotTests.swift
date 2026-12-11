@@ -1,12 +1,10 @@
 import XCTest
 
-/// The Full unlock and the deterministic screenshot surface. Purchases and
-/// restore need the scheme's StoreKit configuration, which XcodeGen wires to
-/// the Run action only; the headless UI harness loads no product and sees no
-/// price. These tests therefore exercise the DEBUG-only full-entitlement demo
-/// path and prove the paid selection persists across a relaunch. The real
-/// StoreKit purchase/restore/refund pass stays the documented manual step in
-/// `scripts/capture-screenshots.sh` and `AppStore/screenshots/README.md`.
+/// The deterministic screenshot surfaces and the DEBUG full-entitlement demo
+/// path. The real StoreKit purchase, restore-after-reinstall and refund path
+/// lives in `StoreKitLiveTests`; the Full game sheet's real price is captured
+/// by `StoreKitScreenshotTests`. Both drive `SKTestSession`, so no manual
+/// StoreKit run is needed.
 @MainActor
 final class StoreScreenshotTests: XCTestCase {
     private func launch(arguments: [String]) -> XCUIApplication {
@@ -114,8 +112,8 @@ final class StoreScreenshotTests: XCTestCase {
     func testProfilesScreenshotDemoShowsThreeProfiles() {
         let app = launch(arguments: ["-reset-save", "-unlock-demo", "-demo-profiles"])
         XCTAssertTrue(app.buttons["profile.star"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons["profile.star"].value as? String, "3 stelle su 3")
-        XCTAssertEqual(app.buttons["profile.flower"].value as? String, "2 stelle su 3")
-        XCTAssertEqual(app.buttons["profile.moon"].value as? String, "1 stelle su 3")
+        XCTAssertEqual(app.buttons["profile.star"].value as? String, "Stelle: 3 di 3")
+        XCTAssertEqual(app.buttons["profile.flower"].value as? String, "Stelle: 2 di 3")
+        XCTAssertEqual(app.buttons["profile.moon"].value as? String, "Stelle: 1 di 3")
     }
 }

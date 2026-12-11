@@ -326,7 +326,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d stelle su 3"
+            "value": "Stelle: %d di 3"
           }
         },
         "en": {

@@ -33,6 +33,14 @@ enum StoreError: Error, Equatable {
     case unverifiedTransaction
 }
 
+/// A verified transaction reduced to the only fields the entitlement rule
+/// reads. Keeping StoreKit's types out of the seam lets a unit test prove the
+/// revocation filter without an App Store account.
+struct StoreTransaction: Equatable, Sendable {
+    let productID: String
+    let revocationDate: Date?
+}
+
 /// StoreKit 2 implementation of the one-time Full unlock.
 ///
 /// The single non-consumable product is `com.aiu-media.zoomtown.full`. There is
@@ -48,7 +56,12 @@ final class StoreService: StoreServicing, EntitlementObserving, FullGamePricing 
     /// the free tier. StoreKit remains authoritative and overwrites this.
     static let entitlementCacheKey = "zoomtown.entitlement"
 
+    /// Reads the verified non-consumable transactions. Production walks
+    /// `Transaction.currentEntitlements`; tests inject a fixed list.
+    typealias TransactionReader = @MainActor () async -> [StoreTransaction]
+
     private let defaults: UserDefaults
+    private let readTransactions: TransactionReader
 
     private(set) var entitlement: Entitlement
     var onEntitlementChange: ((Entitlement) -> Void)?
@@ -60,8 +73,13 @@ final class StoreService: StoreServicing, EntitlementObserving, FullGamePricing 
         ) ?? .free
     }
 
-    init(defaults: UserDefaults = .standard) {
+    init(
+        defaults: UserDefaults = .standard,
+        readTransactions: TransactionReader? = nil,
+        observeUpdates: Bool = true
+    ) {
         self.defaults = defaults
+        self.readTransactions = readTransactions ?? Self.liveTransactions
 
         #if DEBUG
         // UI tests start from a clean free tier. The argument is never honoured
@@ -75,15 +93,34 @@ final class StoreService: StoreServicing, EntitlementObserving, FullGamePricing 
 
         // Keep the entitlement current for Family Sharing purchases and
         // refunds that arrive while the app is running.
-        Task { [weak self] in
-            for await update in Transaction.updates {
-                guard let self else { return }
-                if case .verified(let transaction) = update {
-                    await transaction.finish()
+        if observeUpdates {
+            Task { [weak self] in
+                for await update in Transaction.updates {
+                    guard let self else { return }
+                    if case .verified(let transaction) = update {
+                        await transaction.finish()
+                    }
+                    _ = await self.refreshEntitlement()
                 }
-                _ = await self.refreshEntitlement()
             }
         }
+    }
+
+    /// The production transaction reader. Only verified transactions reach the
+    /// entitlement rule; an unverified result is ignored, exactly like a
+    /// missing purchase.
+    static let liveTransactions: TransactionReader = {
+        var transactions: [StoreTransaction] = []
+        for await result in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = result else { continue }
+            transactions.append(
+                StoreTransaction(
+                    productID: transaction.productID,
+                    revocationDate: transaction.revocationDate
+                )
+            )
+        }
+        return transactions
     }
 
     func loadProduct() async throws -> Product {
@@ -130,16 +167,15 @@ final class StoreService: StoreServicing, EntitlementObserving, FullGamePricing 
     /// Re-reads the non-consumable transaction and publishes any change.
     @discardableResult
     func refreshEntitlement() async -> Entitlement {
-        var owned = false
-        for await result in Transaction.currentEntitlements {
-            guard case .verified(let transaction) = result else { continue }
-            if transaction.productID == Self.productID,
-               transaction.revocationDate == nil {
-                owned = true
-                break
-            }
-        }
-        return publish(owned ? .full : .free)
+        let transactions = await readTransactions()
+        return publish(Self.entitlement(from: transactions))
+    }
+
+    /// The entitlement rule: the exact product, verified and not revoked.
+    static func entitlement(from transactions: [StoreTransaction]) -> Entitlement {
+        transactions.contains {
+            $0.productID == productID && $0.revocationDate == nil
+        } ? .full : .free
     }
 
     private func publish(_ next: Entitlement) -> Entitlement {

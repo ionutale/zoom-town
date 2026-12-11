@@ -52,12 +52,6 @@ targets:
           CODE_SIGNING_ALLOWED: 'YES'
           CODE_SIGNING_REQUIRED: 'YES'
           CODE_SIGN_STYLE: Automatic
-    scheme:
-      storeKitConfiguration: ZoomTown/Resources/ZoomTown.storekit
-      testTargets:
-        - ZoomTownTests
-        - ZoomTownUITests
-
   ZoomTownTests:
     type: bundle.unit-test
     platform: iOS
@@ -77,9 +71,37 @@ targets:
     platform: iOS
     sources:
       - ZoomTownUITests
+      - path: ZoomTown/Resources/ZoomTown.storekit
+        buildPhase: resources
     dependencies:
       - target: ZoomTown
+      - sdk: StoreKitTest.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aiu-media.zoomtown.uitests
         GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  ZoomTown:
+    build:
+      targets:
+        ZoomTown: all
+        ZoomTownTests: [test]
+        ZoomTownUITests: [test]
+    run:
+      config: Debug
+      storeKitConfiguration: ZoomTown/Resources/ZoomTown.storekit
+    test:
+      config: Debug
+      # StoreKitLiveTests creates SKTestSession itself; XcodeGen 2.46 drops
+      # storeKitConfiguration from the Test action, and the iOS 26.4/26.5
+      # simulator cannot sync a Test-action configuration under xcodebuild.
+      targets:
+        - ZoomTownTests
+        - ZoomTownUITests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

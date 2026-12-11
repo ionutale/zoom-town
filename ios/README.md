@@ -63,15 +63,15 @@ cd ios
 ./scripts/capture-screenshots.sh
 ```
 
-Output: `AppStore/screenshots/{6.9-inch,6.5-inch}/{it,en}/`. The script uses the
-stock `iPhone 17 Pro Max` (iOS 26.5) and `iPhone 11 Pro Max` (iOS 18.5)
-simulators, creating them on first run when the runtimes are installed. If a
-device or runtime is missing it stops with a clear error; override it with
-`ZT_DEVICE_69_NAME` / `ZT_DEVICE_65_NAME` and the matching `*_OS` variables.
-See `AppStore/screenshots/README.md` for the file list and the manual StoreKit
-step for the Full game sheet. XcodeGen wires `ZoomTown.storekit` to the Run
-action only, so a purchase/restore/refund pass uses Xcode's Run action, not the
-headless test action.
+Output: `AppStore/screenshots/{6.9-inch,6.5-inch}/{it,en}/`, seven PNGs per
+locale. The script uses the stock `iPhone 16 Pro Max` (iOS 18.5) and
+`iPhone 11 Pro Max` (iOS 18.5) simulators, creating them on first run when the
+runtimes are installed. If a device or runtime is missing it stops with a clear
+error; override it with `ZT_DEVICE_69_NAME` / `ZT_DEVICE_65_NAME` and the
+matching `*_OS` variables. The seventh shot, the Full game sheet, runs through
+`StoreKitScreenshotTests` with `SKTestSession` so the price is the real
+StoreKit `displayPrice`; the script extracts the attachment from the xcresult.
+See `AppStore/screenshots/README.md` for the file list.
 
 ## Archive and export
 
@@ -94,17 +94,30 @@ Outputs live under the gitignored `ios/build/`.
 
 ```text
 ios/
-  project.yml        XcodeGen source of truth
+  project.yml        XcodeGen source of truth (app, unit/UI tests, shared scheme)
   ExportOptions.plist
   ZoomTown/
-    App/             entry point, route, app model, root view
-    Design/          Tokens (web palette) and Theme (semantic styles)
+    App/             entry point, route, app model, root view, DEBUG demo hooks
+    Model/           Profile, SaveData, Settings, IDs, StarRules, Entitlement
+    Game/            spline, physics, rivals, balloons, camera, race session
+    Render/          RealityKit scene, mesh builder, cars, balloons, effects
+      Content/       five web circuits plus Snow Town
+    Audio/           AVAudioEngine, sample bank, music ducker
+    Services/        StoreKit, Game Center, iCloud, haptics, idle timer
+    UI/              profile picker, garage, race HUD, results, settings
+    Design/          tokens, theme, String Catalog lookup, Fredoka
     Resources/       Info.plist, privacy manifest, entitlements, assets
-      Audio/         bundled clips (Task 11)
-      Fonts/         Fredoka TTF (Task 11)
+      Audio/         37 bundled m4a clips, IT/EN voice parity
+      Fonts/         Fredoka TTF and OFL licence
+      Localizable.xcstrings
   ZoomTownTests/     Swift Testing unit tests
-  ZoomTownUITests/   XCUITest launch and flow tests
+  ZoomTownUITests/   XCUITest launch, flow, live StoreKit and screenshot tests
+  AppStore/          metadata, screenshots, icon source, review packet
+  scripts/           asset export, icon, screenshots, archive, metadata check
+  docs/adr/          iOS architecture decisions
 ```
 
-The audio folder and font folder are placeholders until Task 11. `UIAppFonts`
-is intentionally absent until the Fredoka TTF is committed.
+`Info.plist` declares `UIAppFonts` with the committed Fredoka TTF; audio,
+fonts, the StoreKit configuration and all localizations ship inside the app
+bundle. Release signing, the signed archive and TestFlight remain the manual
+steps in `AppStore/README.md`.

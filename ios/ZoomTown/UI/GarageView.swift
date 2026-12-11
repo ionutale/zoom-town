@@ -299,20 +299,38 @@ struct GarageView: View {
     }
 }
 
-/// A small original car mark: coloured body, cabin and two wheels. The driver
-/// name under it is the accessible label; the art carries no emoji.
+/// A small original car mark: coloured body, cabin, two wheels, and the
+/// driver's ear, muzzle and tail silhouette. The driver name under it is the
+/// accessible label; the art carries no emoji. The silhouette comes from the
+/// same `DriverShape` as the 3D car, so Bear, Bunny, Fox, Cat and the polar
+/// bear never differ by colour alone.
 struct CarMark: View {
     let car: CarID
+
+    /// The silhouette the garage uses. Exposed for the distinctness test.
+    static func silhouette(for car: CarID) -> CarScene.DriverShape {
+        CarScene.driverShape(for: car)
+    }
 
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
+            let shape = Self.silhouette(for: car)
             ZStack {
                 Capsule()
                     .fill(Tokens.ink.opacity(0.18))
                     .frame(width: width * 0.9, height: height * 0.18)
                     .offset(y: height * 0.35)
+
+                // The tail peeks out behind the body before the body covers
+                // its root, so the shape still reads at icon size.
+                TailMark(
+                    shape: shape.tail,
+                    fur: car.furDarkColor,
+                    width: width,
+                    height: height
+                )
 
                 RoundedRectangle(cornerRadius: height * 0.2, style: .continuous)
                     .fill(car.color)
@@ -336,15 +354,8 @@ struct CarMark: View {
                             .offset(y: height * -0.14)
                     )
 
-                Circle()
-                    .fill(Tokens.cream)
-                    .frame(width: width * 0.42, height: width * 0.42)
+                DriverMark(car: car, size: width * 0.42)
                     .offset(y: height * -0.1)
-                    .overlay(
-                        FaceMark(car: car)
-                            .frame(width: width * 0.3, height: width * 0.3)
-                            .offset(y: height * -0.1)
-                    )
 
                 HStack(spacing: width * 0.44) {
                     Wheel()
@@ -369,22 +380,175 @@ private struct Wheel: View {
     }
 }
 
-private struct FaceMark: View {
+/// The driver's head with its ears behind it. The ears are deliberately drawn
+/// outside the head frame; the card's clipping keeps them inside the button.
+private struct DriverMark: View {
     let car: CarID
+    let size: CGFloat
 
     var body: some View {
+        let shape = CarScene.driverShape(for: car)
         ZStack {
-            HStack(spacing: 5) {
-                Circle().fill(Tokens.ink).frame(width: 3.5, height: 3.5)
-                Circle().fill(Tokens.ink).frame(width: 3.5, height: 3.5)
-            }
-            .offset(y: -2)
+            EarMark(shape: shape.ears, fur: car.furColor, size: size)
 
-            Capsule()
-                .fill(Tokens.ink)
-                .frame(width: 8, height: 2.5)
-                .offset(y: 4)
+            Circle()
+                .fill(car.furColor)
+                .overlay(Circle().stroke(Tokens.ink, lineWidth: 1.5))
+                .frame(width: size, height: size)
+
+            FaceMark(car: car, size: size * 0.72)
         }
+        .frame(width: size, height: size)
+    }
+}
+
+private struct EarMark: View {
+    let shape: CarScene.DriverShape.Ears
+    let fur: Color
+    let size: CGFloat
+
+    var body: some View {
+        switch shape {
+        case .round:
+            HStack(spacing: size * 0.28) {
+                earCircle(size * 0.36)
+                earCircle(size * 0.36)
+            }
+            .offset(y: -size * 0.34)
+
+        case .long:
+            HStack(spacing: size * 0.16) {
+                earCapsule(width: size * 0.24, height: size * 0.68)
+                    .rotationEffect(.degrees(-10))
+                earCapsule(width: size * 0.24, height: size * 0.68)
+                    .rotationEffect(.degrees(10))
+            }
+            .offset(y: -size * 0.50)
+
+        case .pointed:
+            HStack(spacing: size * 0.18) {
+                earTriangle(width: size * 0.34, height: size * 0.42)
+                    .rotationEffect(.degrees(-13))
+                earTriangle(width: size * 0.34, height: size * 0.42)
+                    .rotationEffect(.degrees(13))
+            }
+            .offset(y: -size * 0.42)
+
+        case .triangle:
+            HStack(spacing: size * 0.10) {
+                earTriangle(width: size * 0.44, height: size * 0.32)
+                earTriangle(width: size * 0.44, height: size * 0.32)
+            }
+            .offset(y: -size * 0.36)
+        }
+    }
+
+    private func earCircle(_ diameter: CGFloat) -> some View {
+        Circle()
+            .fill(fur)
+            .overlay(Circle().stroke(Tokens.ink, lineWidth: 1.2))
+            .frame(width: diameter, height: diameter)
+    }
+
+    private func earCapsule(width: CGFloat, height: CGFloat) -> some View {
+        Capsule()
+            .fill(fur)
+            .overlay(Capsule().stroke(Tokens.ink, lineWidth: 1.2))
+            .frame(width: width, height: height)
+    }
+
+    private func earTriangle(width: CGFloat, height: CGFloat) -> some View {
+        EarTriangle()
+            .fill(fur)
+            .overlay(EarTriangle().stroke(Tokens.ink, lineWidth: 1.2))
+            .frame(width: width, height: height)
+    }
+}
+
+private struct EarTriangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct FaceMark: View {
+    let car: CarID
+    let size: CGFloat
+
+    var body: some View {
+        let shape = CarScene.driverShape(for: car).muzzle
+        let muzzle: (width: CGFloat, height: CGFloat, y: CGFloat) = {
+            switch shape {
+            case .short: (size * 0.44, size * 0.26, size * 0.12)
+            case .tiny: (size * 0.28, size * 0.14, size * 0.14)
+            case .pointed: (size * 0.34, size * 0.30, size * 0.14)
+            case .wide: (size * 0.60, size * 0.24, size * 0.12)
+            }
+        }()
+
+        ZStack {
+            Ellipse()
+                .fill(car.furDarkColor)
+                .frame(width: muzzle.width, height: muzzle.height)
+                .offset(y: muzzle.y)
+
+            HStack(spacing: size * 0.22) {
+                Circle().fill(Tokens.ink).frame(width: size * 0.12, height: size * 0.12)
+                Circle().fill(Tokens.ink).frame(width: size * 0.12, height: size * 0.12)
+            }
+            .offset(y: -size * 0.08)
+
+            Ellipse()
+                .fill(Tokens.ink)
+                .frame(width: size * 0.12, height: size * 0.09)
+                .offset(y: muzzle.y)
+        }
+    }
+}
+
+private struct TailMark: View {
+    let shape: CarScene.DriverShape.Tail
+    let fur: Color
+    let width: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        switch shape {
+        case .puff:
+            tailCircle(diameter: width * 0.20)
+                .offset(x: -width * 0.43, y: height * 0.02)
+        case .round:
+            tailCircle(diameter: width * 0.14)
+                .offset(x: -width * 0.44, y: height * 0.05)
+        case .brush:
+            Capsule()
+                .fill(fur)
+                .overlay(Capsule().stroke(Tokens.ink, lineWidth: 1.5))
+                .frame(width: width * 0.11, height: height * 0.36)
+                .rotationEffect(.degrees(-28))
+                .offset(x: -width * 0.45, y: -height * 0.04)
+        case .curl:
+            ZStack {
+                tailCircle(diameter: width * 0.13)
+                tailCircle(diameter: width * 0.10)
+                    .offset(x: width * 0.10, y: -height * 0.10)
+                tailCircle(diameter: width * 0.08)
+                    .offset(x: width * 0.16, y: -height * 0.18)
+            }
+            .offset(x: -width * 0.43, y: height * 0.04)
+        }
+    }
+
+    private func tailCircle(diameter: CGFloat) -> some View {
+        Circle()
+            .fill(fur)
+            .overlay(Circle().stroke(Tokens.ink, lineWidth: 1.2))
+            .frame(width: diameter, height: diameter)
     }
 }
 
@@ -400,6 +564,27 @@ extension CarID {
         case .fox: Tokens.orange
         case .cat: Tokens.teal
         case .polarBear: Tokens.water
+        }
+    }
+
+    /// The same fur values as `CarScene.colors(for:)`, in SwiftUI form.
+    var furColor: Color {
+        switch self {
+        case .bear: Color(hex: 0x9A6636)
+        case .bunny: Color(hex: 0xFFF1E2)
+        case .fox: Color(hex: 0xE8791E)
+        case .cat: Color(hex: 0x8B6B4A)
+        case .polarBear: Tokens.white
+        }
+    }
+
+    var furDarkColor: Color {
+        switch self {
+        case .bear: Color(hex: 0x734A25)
+        case .bunny: Color(hex: 0xD9BFAE)
+        case .fox: Color(hex: 0xB85A12)
+        case .cat: Color(hex: 0x654B32)
+        case .polarBear: Color(hex: 0xFFE9BD)
         }
     }
 }
