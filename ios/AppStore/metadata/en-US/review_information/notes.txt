@@ -1,0 +1,20 @@
+Zoom Town is a free download with one optional non-consumable in-app purchase, com.aiu-media.zoomtown.full, at the US base price of 2.99 USD. Family Sharing is enabled. There are no subscriptions, no ads, no analytics, no accounts and no custom backend.
+
+How to reach gameplay:
+1. Launch the app. The first screen is the profile picker; no login is required.
+2. Tap one of the three shapes (star, flower or moon). The garage opens.
+3. Tap a car, then Go. A short tutorial appears on the first race; Skip tutorial is available.
+4. The free tier is Sunny Town with the Bear. Every other track and car shows a lock and opens the parent-facing Full game sheet. The price is read live from StoreKit; use a sandbox account or the StoreKit test configuration to see it.
+5. Settings exposes Restore Purchases, Game Center and iCloud status. All three are optional and never block play.
+
+Purchase, restore and refund:
+- Buy Full game from the garage card or Settings. The unlock applies immediately after StoreKit confirms the transaction.
+- Restore Purchases calls AppStore.sync() and re-reads Transaction.currentEntitlements. It also restores a Family Sharing purchase made by another family member.
+- A refund or entitlement loss re-locks paid tracks and cars and keeps the child's stars and flags. The app falls back to Sunny Town and the Bear for the current selection.
+
+Optional Apple services:
+- Game Center is used only for the zoomtown.beststars leaderboard (score 0-3) and seven achievements: zt.first_race, zt.eight_balloons, zt.three_stars, zt.snow_day, zt.snow_perfect, zt.snowplow_rider and zt.trophy. Player names and the dashboard belong to Apple; the app has no leaderboard UI of its own. Signing out leaves the game fully playable.
+- iCloud syncs profile progress through NSUbiquitousKeyValueStore under zoomtown.save.v1. If iCloud is unavailable, the local save remains authoritative and there is no conflict UI.
+- No data is collected by the developer, no tracking is performed, and the privacy manifest declares no collected data or tracking.
+
+Review contact: use the support page at https://aiu-media.com/zoom-town/support. Privacy policy: https://aiu-media.com/zoom-town/privacy.

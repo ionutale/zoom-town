@@ -1,0 +1,256 @@
+# Zoom Town App Store packet
+
+Everything in this folder is the repo-side release packet for **Zoom Town**
+(`com.aiu-media.zoomtown`, team `V3YLAFRD23`). Uploading and App Store Connect
+setup are human steps; no credentials, signing profiles or API keys belong here.
+
+```text
+AppStore/
+  README.md                 this checklist
+  metadata/
+    app.json                machine-readable app, store, IAP and Game Center fields
+    en-US/                  deliver-compatible listing fields
+    it/                     deliver-compatible listing fields
+    en-US/review_information/notes.txt
+  icon/zoom-town-icon.svg   icon source (rendered by scripts/generate-app-icon.sh)
+  screenshots/              6.9-inch and 6.5-inch sets, IT and EN
+  iap.md                    Full game product copy and manual setup
+  game-center.md            best-stars leaderboard and seven achievements
+  privacy-policy.md         content for https://aiu-media.com/zoom-town/privacy
+  support.md                content for https://aiu-media.com/zoom-town/support
+```
+
+## Release identity
+
+| Field | Value |
+| --- | --- |
+| App name | `Zoom Town` |
+| Subtitle | `Toy-town kart racing for kids` (EN) / `Kart nella città giocattolo` (IT) |
+| Bundle ID | `com.aiu-media.zoomtown` |
+| Team | `V3YLAFRD23` (confirm the signed-in Apple ID can manage it) |
+| Version / build | `1.0.0` / `1` |
+| Platform | iPhone, iOS 18.0+, portrait only |
+| Price | Free download, one optional non-consumable at **$2.99** |
+| Categories | Games > Racing, secondary Family |
+| Age rating | 4+ |
+| Languages | English (U.S.) and Italian |
+| Privacy label | Data Not Collected |
+| Analytics / ads / backend | None |
+
+The icon is a full-bleed 1024×1024 RGB PNG with no alpha, no text and no rounded
+corners: `ZoomTown/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`.
+The editable source is `AppStore/icon/zoom-town-icon.svg`; regenerate the PNG
+with `./scripts/generate-app-icon.sh` after changing it.
+
+## Local checks
+
+Run from `ios/`:
+
+```bash
+xcodegen generate
+./scripts/generate-app-icon.sh --check
+./scripts/validate-metadata.py
+./scripts/archive.sh --dry-run
+```
+
+Expected:
+
+- The icon check prints `OK: ... matches the SVG source`. It needs
+  `rsvg-convert` and ImageMagick only when regenerating or checking the icon;
+  the committed PNG is enough to build the app.
+- The validator prints one row per locale and ends with
+  `OK: metadata, store manifest, ids, icon and screenshots pass`.
+- The archive dry run prints the resolved team, bundle, archive, export and IPA
+  paths plus the exact `xcodebuild archive` and `xcodebuild -exportArchive`
+  commands, and says `Dry run: no Xcode archive or export commands were executed.`
+
+The validator is offline by design: it checks that the URLs are https and that
+they match `metadata/app.json`, but it cannot prove they are live. **The privacy
+and support pages must be live before submission.**
+
+## 1. Create the App Store Connect app record
+
+1. Confirm the team and app id. The current team in `project.yml` and
+   `ExportOptions.plist` is `V3YLAFRD23`; this is the one open logistics item in
+   `SPEC.md` section 14. If the team changes, update `project.yml`,
+   `ExportOptions.plist`, `metadata/app.json` and this table before archiving.
+2. In App Store Connect create a new iOS app:
+   - Name: `Zoom Town`
+   - Primary language: English (U.S.)
+   - Bundle ID: `com.aiu-media.zoomtown`
+   - SKU: `zoomtown-ios-1`
+   - User access: full access for the release manager
+3. Add Italian as an additional store language.
+4. Set the category **Games > Racing** and the secondary category **Family**.
+5. Complete the age rating questionnaire for **4+**. The app has no violence,
+   gambling, contests, user-generated content, chat, ads or unrestricted web
+   access. It has one in-app purchase.
+6. Set the price to **Free** and the availability to the intended storefronts.
+   The US base price of the in-app purchase is **$2.99**.
+
+## 2. Host the privacy and support pages
+
+The metadata points at:
+
+- Privacy: <https://aiu-media.com/zoom-town/privacy>
+- Support: <https://aiu-media.com/zoom-town/support>
+
+Publish the rendered contents of `privacy-policy.md` and `support.md` at those
+exact URLs before submitting. The support page keeps the studio's existing
+contact form at <https://aiu-media.com/en/#contact>; there is no public email
+address. Do not change the web app from this repository; hosting is a separate
+site change.
+
+Check both URLs in a private browser window, on a phone, without a login:
+
+- no redirect to the game or the App Store;
+- the effective date is visible on the privacy page;
+- the support page names Zoom Town and the Full game price;
+- no tracking cookies or third-party embeds are added by the host.
+
+## 3. In-app purchase and Family Sharing
+
+Follow `iap.md`. In short:
+
+- Product ID `com.aiu-media.zoomtown.full`, non-consumable, reference name
+  `Full Game`, US price **$2.99**, **Family Sharing on**.
+- English and Italian display name and description are in `iap.md` and
+  `metadata/app.json`.
+- Upload a review screenshot of the real Full game sheet. Capture it from an
+  Xcode run with the `ZoomTown.storekit` configuration, never with a hardcoded
+  or unavailable price. See `screenshots/README.md`.
+- Attach the purchase to version 1.0 and submit it with the build.
+- Test with a sandbox Apple ID: buy, restore, refund, re-lock, and a Family
+  Sharing purchase from a second account.
+
+## 4. Game Center and iCloud capabilities
+
+Follow `game-center.md`. Before archiving, the App ID in the developer portal
+must have:
+
+- **Game Center** enabled, with leaderboard `zoomtown.beststars` (score 0–3)
+  and the seven `zt.*` achievements;
+- **iCloud** enabled with the key-value store identifier
+  `$(TeamIdentifierPrefix)com.aiu-media.zoomtown`.
+
+The app already carries `com.apple.developer.game-center` and the
+`com.apple.developer.ubiquity-kvstore-identifier` entitlement. Missing portal
+capabilities fail the signed archive or the upload; they cannot be fixed in the
+repo alone.
+
+## 5. Metadata and screenshots
+
+The listing copy lives in `metadata/{en-US,it}/` and is fastlane-deliver
+compatible. `metadata/app.json` is the structured source for the app record,
+categories, IAP, Game Center, iCloud and screenshot slots.
+
+If you use fastlane, point `deliver` at this folder and skip the binary and the
+screenshots that are uploaded by hand:
+
+```bash
+fastlane deliver --app_identifier com.aiu-media.zoomtown \
+  --metadata_path ios/AppStore/metadata \
+  --skip_binary_upload --skip_screenshots \
+  --api_key_path "$ASC_API_KEY_JSON"
+```
+
+Screenshots are in `screenshots/6.9-inch/` (1320×2868, iPhone 17 Pro Max, iOS
+26.5) and `screenshots/6.5-inch/` (1242×2688, iPhone 11 Pro Max, iOS 18.5), each
+with `it/` and `en/` sets of six PNGs. They contain no alpha, no device frame
+and no marketing text. Upload the matching set for each store language; see
+`screenshots/README.md` for the shot list and regeneration command.
+
+The Full game sheet is deliberately absent from the set. Capture it manually
+from a StoreKit-enabled run so the real price is visible.
+
+## 6. Archive and upload
+
+Prerequisites: Xcode 27.2, XcodeGen 2.46, a signed-in Apple ID that can manage
+`V3YLAFRD23`, and the App ID capabilities above.
+
+```bash
+cd ios
+xcodegen generate
+./scripts/archive.sh --dry-run
+./scripts/archive.sh
+```
+
+Expected outputs:
+
+- `build/ZoomTown.xcarchive` — signed Release archive.
+- `build/export/ZoomTown.ipa` — App Store Connect IPA.
+- `Done: .../build/export/ZoomTown.ipa` at the end of the script.
+
+The script validates the team, bundle id, audio/font/localization assets,
+App Store packet and export options before running Xcode. It runs
+`xcodegen generate`, archives, exports and stops at the IPA. Keep `ios/build/`
+out of git.
+
+If the archive stops with `No Accounts`, sign in to Xcode with the team that
+owns `V3YLAFRD23`. If it stops because the provisioning profile does not include
+Game Center or iCloud, enable those capabilities on the App ID and let automatic
+signing create a new profile. Both are release-account problems, not code
+failures; the dry run still passes without them.
+
+Upload the IPA with the App Store Connect API key commands in
+`scripts/upload.md`, or with the Transporter app. Wait for processing, answer the
+export compliance question with **No** (the app declares
+`ITSAppUsesNonExemptEncryption=false`), and attach the build to version 1.0.
+
+## 7. TestFlight and device pass
+
+Install the build from TestFlight on a real iPhone. This step cannot be done in
+the simulator or in the repository, and it is required before submission.
+
+Use a current iPhone on iOS 18 or later and a second device signed in to the same
+Apple account for the iCloud merge check.
+
+- [ ] Portrait lock: rotate the phone in every screen; the layout stays upright.
+- [ ] First tap unlocks audio; the title music and engine loop start.
+- [ ] The silent switch mutes the game and other audio keeps playing.
+- [ ] Haptics fire on boost, balloon pop and the results card.
+- [ ] 60 fps during a full three-lap race; no visible stutter or frame spike.
+- [ ] Buy the Full game with a sandbox account; all six tracks and five cars
+      unlock, including Snow Town and the polar bear snowplow.
+- [ ] Restore Purchases on a clean install; the unlock returns.
+- [ ] Refund the purchase in the sandbox; paid content re-locks, stars and flags
+      survive, and the current selection falls back to Sunny Town and the Bear.
+- [ ] Game Center sign-in shows the Best stars leaderboard and achievements;
+      sign out and the game still plays and saves.
+- [ ] iCloud merge between two devices keeps the highest stars and the newest
+      car/circuit selection; settings stay per device.
+- [ ] Reduced motion / Calm camera removes sway, confetti travel and orbiting
+      stars.
+- [ ] VoiceOver reads every button and HUD value; the tutorial is navigable.
+- [ ] Background and foreground during a race, a purchase and a results card;
+      no crash and no lost save.
+- [ ] Snow Town on the smallest supported screen: HUD and controls fit inside
+      the safe area.
+
+Also check the store page itself in TestFlight's App Store preview: name,
+subtitle, screenshots, category, age rating, privacy label and price all match
+this packet.
+
+## 8. Submit for review
+
+- [ ] Build attached to version 1.0; export compliance answered.
+- [ ] Privacy policy and support URLs live and load.
+- [ ] Privacy label = Data Not Collected; no tracking.
+- [ ] IAP attached, Family Sharing on, review screenshot uploaded.
+- [ ] Seven achievements and the leaderboard created and localized.
+- [ ] Review notes from `metadata/en-US/review_information/notes.txt` pasted in.
+- [ ] App Review contact details filled in App Store Connect (not in this repo).
+- [ ] Trademark check for "Zoom Town" and "Zoom" completed outside this repo.
+- [ ] No `.p8`, key id, issuer id, password or provisioning profile tracked.
+
+## 9. Final repo checks
+
+```bash
+cd ios
+./scripts/generate-app-icon.sh --check
+./scripts/validate-metadata.py
+./scripts/archive.sh --dry-run
+```
+
+The release is ready to submit only when these pass, the signed archive and IPA
+exist, a TestFlight build has passed section 7, and the two URLs are live.

@@ -1,0 +1,195 @@
+{
+  "app": {
+    "name": "Zoom Town",
+    "bundle_id": "com.aiu-media.zoomtown",
+    "team_id": "V3YLAFRD23",
+    "version": "1.0.0",
+    "build": "1",
+    "platform": "iOS",
+    "minimum_os": "18.0",
+    "devices": "iPhone",
+    "orientation": "portrait",
+    "primary_locale": "en-US",
+    "locales": ["en-US", "it"],
+    "sku": "zoomtown-ios-1"
+  },
+  "store": {
+    "download_price_usd": "0.00",
+    "pricing_model": "free-with-iap",
+    "categories": {
+      "primary": "Games",
+      "primary_subcategory": "Racing",
+      "secondary": "Family"
+    },
+    "age_rating": "4+",
+    "kids_category": false,
+    "family_friendly": true,
+    "family_sharing": true,
+    "urls": {
+      "privacy": "https://aiu-media.com/zoom-town/privacy",
+      "support": "https://aiu-media.com/zoom-town/support",
+      "status": "must-be-live-before-submission"
+    }
+  },
+  "in_app_purchases": [
+    {
+      "product_id": "com.aiu-media.zoomtown.full",
+      "reference_name": "Full Game",
+      "type": "NonConsumable",
+      "price_usd": "2.99",
+      "family_sharing": true,
+      "display_name": {
+        "en-US": "Full Game",
+        "it": "Gioco completo"
+      },
+      "description": {
+        "en-US": "All six tracks and all five cars, shared with your family.",
+        "it": "Tutti e sei i tracciati e tutte e cinque le auto, condivisibili con la famiglia."
+      },
+      "review_screenshot": "full-game-sheet (capture manually from a StoreKit-enabled run)"
+    }
+  ],
+  "game_center": {
+    "leaderboard": {
+      "id": "zoomtown.beststars",
+      "reference_name": "Best stars",
+      "score_range": [0, 3],
+      "score_format": "stars"
+    },
+    "achievements": [
+      {
+        "id": "zt.first_race",
+        "points": 10,
+        "title": {
+          "en-US": "First race",
+          "it": "Prima gara"
+        },
+        "description": {
+          "en-US": "Finish your first race.",
+          "it": "Completa la tua prima gara."
+        }
+      },
+      {
+        "id": "zt.eight_balloons",
+        "points": 10,
+        "title": {
+          "en-US": "Eight balloons",
+          "it": "Otto palloncini"
+        },
+        "description": {
+          "en-US": "Finish a race with at least eight balloons.",
+          "it": "Completa una gara con almeno otto palloncini."
+        }
+      },
+      {
+        "id": "zt.three_stars",
+        "points": 15,
+        "title": {
+          "en-US": "Three stars",
+          "it": "Tre stelle"
+        },
+        "description": {
+          "en-US": "Finish a race with three stars.",
+          "it": "Completa una gara con tre stelle."
+        }
+      },
+      {
+        "id": "zt.snow_day",
+        "points": 15,
+        "title": {
+          "en-US": "Snow day",
+          "it": "Giorno di neve"
+        },
+        "description": {
+          "en-US": "Finish Snow Town.",
+          "it": "Completa Snow Town."
+        }
+      },
+      {
+        "id": "zt.snow_perfect",
+        "points": 20,
+        "title": {
+          "en-US": "Snow perfect",
+          "it": "Neve perfetta"
+        },
+        "description": {
+          "en-US": "Finish Snow Town with three stars.",
+          "it": "Completa Snow Town con tre stelle."
+        }
+      },
+      {
+        "id": "zt.snowplow_rider",
+        "points": 10,
+        "title": {
+          "en-US": "Snowplow rider",
+          "it": "Sullo spazzaneve"
+        },
+        "description": {
+          "en-US": "Finish Snow Town driving the polar bear snowplow.",
+          "it": "Completa Snow Town guidando lo spazzaneve dell'orso polare."
+        }
+      },
+      {
+        "id": "zt.trophy",
+        "points": 20,
+        "title": {
+          "en-US": "Trophy",
+          "it": "Trofeo"
+        },
+        "description": {
+          "en-US": "See the three-star trophy.",
+          "it": "Guarda il trofeo delle tre stelle."
+        }
+      }
+    ]
+  },
+  "icloud": {
+    "enabled": true,
+    "store": "NSUbiquitousKeyValueStore",
+    "key": "zoomtown.save.v1",
+    "merge": "per profile, highest bestStars, newest updatedAt for selection"
+  },
+  "privacy": {
+    "tracking": false,
+    "collected_data": [],
+    "analytics": false,
+    "ads": false,
+    "accounts": false,
+    "backend": false,
+    "privacy_manifest": "ios/ZoomTown/Resources/PrivacyInfo.xcprivacy",
+    "export_compliance": "ITSAppUsesNonExemptEncryption=false"
+  },
+  "screenshots": {
+    "6.9-inch": {
+      "size": "1320x2868",
+      "simulator": "iPhone 17 Pro Max, iOS 26.5",
+      "locales": ["it", "en"],
+      "files": [
+        "01-snow-town-garage.png",
+        "02-snow-town-race.png",
+        "03-sunny-town-race.png",
+        "04-results.png",
+        "05-trophy.png",
+        "06-profiles.png"
+      ]
+    },
+    "6.5-inch": {
+      "size": "1242x2688",
+      "simulator": "iPhone 11 Pro Max, iOS 18.5",
+      "locales": ["it", "en"],
+      "files": [
+        "01-snow-town-garage.png",
+        "02-snow-town-race.png",
+        "03-sunny-town-race.png",
+        "04-results.png",
+        "05-trophy.png",
+        "06-profiles.png"
+      ]
+    }
+  },
+  "review": {
+    "demo_account_required": false,
+    "notes": "en-US/review_information/notes.txt",
+    "contact_url": "https://aiu-media.com/zoom-town/support"
+  }
+}

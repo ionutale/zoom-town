@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Zoom Town app icon source: Snow Town, the polar bear and the snowplow.
+  Flat toy style, full-bleed 1024 x 1024, no text and no rounded corners.
+  Regenerate the PNG with ios/scripts/generate-app-icon.sh.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3FA9E0"/>
+      <stop offset="0.52" stop-color="#87D2F2"/>
+      <stop offset="1" stop-color="#DDF2FF"/>
+    </linearGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDF7"/>
+      <stop offset="1" stop-color="#E8F5FC"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#64A7EA"/>
+      <stop offset="0.42" stop-color="#3B82D6"/>
+      <stop offset="1" stop-color="#2B5EA0"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDF7"/>
+      <stop offset="0.72" stop-color="#FFF6E3"/>
+      <stop offset="1" stop-color="#DBE9F2"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#B7DFF2"/>
+      <stop offset="1" stop-color="#8FC6E0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sky and distant Snow Town hills -->
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <path d="M0 540 L118 430 L238 540 L352 456 L470 552 L604 424 L742 548 L860 470 L1024 566 L1024 700 L0 700 Z"
+        fill="#C7E9F8"/>
+  <path d="M0 596 L150 512 L282 600 L430 520 L556 606 L706 506 L850 598 L1024 522 L1024 720 L0 720 Z"
+        fill="#AFDCF0"/>
+
+  <!-- Soft clouds: three overlapping spheres, no outlines -->
+  <g fill="#FFFFFF" opacity="0.82">
+    <circle cx="126" cy="182" r="46"/>
+    <circle cx="180" cy="158" r="64"/>
+    <circle cx="246" cy="184" r="48"/>
+    <rect x="104" y="178" width="164" height="46" rx="23"/>
+  </g>
+  <g fill="#FFFFFF" opacity="0.62">
+    <circle cx="828" cy="236" r="34"/>
+    <circle cx="874" cy="216" r="48"/>
+    <circle cx="924" cy="240" r="34"/>
+    <rect x="812" y="232" width="126" height="36" rx="18"/>
+  </g>
+
+  <!-- Snow Town racing ribbon behind the car -->
+  <path d="M-40 784 C 190 706 360 700 540 722 C 720 744 880 752 1064 700 L1064 790 C 872 840 704 824 540 806 C 366 786 202 798 -40 872 Z"
+        fill="url(#ice)"/>
+  <path d="M-40 784 C 190 706 360 700 540 722 C 720 744 880 752 1064 700 L1064 724 C 880 776 720 768 540 746 C 360 724 190 730 -40 808 Z"
+        fill="#E9F7FE" opacity="0.8"/>
+  <g fill="#FFF6E3" opacity="0.9">
+    <rect x="70" y="764" width="52" height="16" rx="8" transform="rotate(14 96 772)"/>
+    <rect x="230" y="736" width="52" height="16" rx="8" transform="rotate(4 256 744)"/>
+    <rect x="780" y="740" width="52" height="16" rx="8" transform="rotate(-3 806 748)"/>
+    <rect x="940" y="712" width="52" height="16" rx="8" transform="rotate(-8 966 720)"/>
+  </g>
+
+  <!-- Snowy ground -->
+  <path d="M0 760 C 150 716 300 742 436 766 C 590 792 706 786 1024 724 L1024 1024 L0 1024 Z"
+        fill="url(#snow)"/>
+  <path d="M0 846 C 210 796 382 828 540 850 C 706 872 866 848 1024 812 L1024 1024 L0 1024 Z"
+        fill="#F6FCFF"/>
+  <path d="M0 908 C 192 872 356 904 538 922 C 710 938 868 914 1024 886 L1024 1024 L0 1024 Z"
+        fill="#E4F3FB"/>
+
+  <!-- Chalet on the left -->
+  <g>
+    <rect x="64" y="468" width="232" height="158" rx="12" fill="#B9773F"/>
+    <rect x="64" y="468" width="232" height="26" rx="12" fill="#D89A5C"/>
+    <g stroke="#A96836" stroke-width="7" opacity="0.55">
+      <path d="M78 520 L282 520"/>
+      <path d="M78 556 L282 556"/>
+      <path d="M78 592 L282 592"/>
+    </g>
+    <path d="M48 478 L180 374 L312 478 Z" fill="#E8433F"/>
+    <path d="M36 478 L180 360 L324 478 L324 500 L180 388 L36 500 Z" fill="#FFFDF7"/>
+    <path d="M44 486 C 86 466 114 478 142 492 C 168 504 198 500 220 486 C 252 466 286 470 316 492 L316 514 C 282 492 254 492 226 512 C 196 532 166 522 140 506 C 112 488 78 490 44 512 Z"
+          fill="#FFF6E3"/>
+    <rect x="240" y="380" width="34" height="74" rx="6" fill="#8A5A32"/>
+    <rect x="232" y="374" width="50" height="18" rx="8" fill="#FFFDF7"/>
+    <rect x="84" y="508" width="54" height="66" rx="7" fill="#5B6B78"/>
+    <rect x="94" y="518" width="34" height="56" rx="5" fill="#FFC93C"/>
+    <rect x="109" y="518" width="4" height="56" fill="#B9773F"/>
+    <rect x="94" y="544" width="34" height="4" fill="#B9773F"/>
+    <rect x="220" y="508" width="54" height="66" rx="7" fill="#5B6B78"/>
+    <rect x="230" y="518" width="34" height="56" rx="5" fill="#FFC93C"/>
+    <rect x="245" y="518" width="4" height="56" fill="#B9773F"/>
+    <rect x="230" y="544" width="34" height="4" fill="#B9773F"/>
+    <rect x="158" y="534" width="46" height="92" rx="8" fill="#5B6B78"/>
+    <circle cx="194" cy="582" r="5" fill="#FFC93C"/>
+    <path d="M64 610 C 86 592 112 598 130 610 C 152 624 176 616 194 606 L194 626 L64 626 Z" fill="#FFFDF7"/>
+    <path d="M206 612 C 228 596 252 604 270 616 C 284 626 292 624 296 620 L296 632 L206 632 Z" fill="#FFF6E3"/>
+  </g>
+
+  <!-- Snow-capped pines on the right -->
+  <g>
+    <rect x="806" y="566" width="18" height="82" rx="8" fill="#8A5A32"/>
+    <path d="M815 438 L884 588 L746 588 Z" fill="#2F7D6A"/>
+    <path d="M746 588 L815 552 L884 588 L874 604 L815 574 L756 604 Z" fill="#FFF6E3"/>
+    <path d="M815 374 L870 494 L760 494 Z" fill="#3E917C"/>
+    <path d="M760 494 L815 466 L870 494 L862 508 L815 486 L768 508 Z" fill="#FFF6E3"/>
+    <path d="M815 316 L858 412 L772 412 Z" fill="#2F7D6A"/>
+    <path d="M815 316 L842 368 L815 382 L788 368 Z" fill="#FFF6E3"/>
+    <rect x="918" y="610" width="18" height="70" rx="8" fill="#8A5A32"/>
+    <path d="M927 500 L984 626 L870 626 Z" fill="#2F7D6A"/>
+    <path d="M870 626 L927 596 L984 626 L976 640 L927 614 L878 640 Z" fill="#FFF6E3"/>
+    <path d="M927 444 L972 548 L882 548 Z" fill="#3E917C"/>
+    <path d="M882 548 L927 524 L972 548 L966 560 L927 540 L888 560 Z" fill="#FFF6E3"/>
+    <path d="M927 398 L956 464 L898 464 Z" fill="#2F7D6A"/>
+    <path d="M927 398 L948 442 L927 454 L906 442 Z" fill="#FFF6E3"/>
+  </g>
+
+  <!-- Car shadow and packed snow -->
+  <ellipse cx="512" cy="878" rx="326" ry="48" fill="#BBD9E9" opacity="0.9"/>
+  <path d="M218 874 C 326 850 430 864 512 868 C 608 872 706 856 806 874 L798 900 C 696 884 610 900 512 896 C 418 892 330 878 226 900 Z"
+        fill="#D4E9F4"/>
+
+  <!-- Plow arms behind the body -->
+  <path d="M372 738 L300 812 L330 826 L404 754 Z" fill="#4A5864"/>
+  <path d="M652 738 L724 812 L694 826 L620 754 Z" fill="#4A5864"/>
+
+  <!-- Wheels -->
+  <g>
+    <rect x="264" y="696" width="136" height="178" rx="58" fill="#26313C"/>
+    <rect x="286" y="720" width="92" height="130" rx="42" fill="#5B6B78"/>
+    <rect x="300" y="740" width="64" height="90" rx="30" fill="#FFF6E3"/>
+    <circle cx="332" cy="785" r="17" fill="#F7C948"/>
+    <rect x="624" y="696" width="136" height="178" rx="58" fill="#26313C"/>
+    <rect x="646" y="720" width="92" height="130" rx="42" fill="#5B6B78"/>
+    <rect x="660" y="740" width="64" height="90" rx="30" fill="#FFF6E3"/>
+    <circle cx="692" cy="785" r="17" fill="#F7C948"/>
+  </g>
+
+  <!-- Car body -->
+  <rect x="318" y="594" width="388" height="208" rx="70" fill="#2B5EA0"/>
+  <rect x="300" y="544" width="424" height="214" rx="80" fill="url(#body)"/>
+  <rect x="336" y="566" width="352" height="44" rx="22" fill="#78B3ED" opacity="0.9"/>
+  <rect x="338" y="726" width="348" height="46" rx="23" fill="#FFF6E3"/>
+  <rect x="362" y="742" width="300" height="14" rx="7" fill="#E8433F"/>
+
+  <!-- Windshield frame and polar bear cockpit -->
+  <path d="M360 548 C 360 504 392 476 432 476 L592 476 C 632 476 664 504 664 548 L664 646 L360 646 Z"
+        fill="#D8F2FF"/>
+  <path d="M378 550 C 378 518 400 496 430 496 L594 496 C 624 496 646 518 646 550 L646 628 L378 628 Z"
+        fill="#BCE8FA"/>
+  <path d="M378 550 C 378 518 400 496 430 496 L446 496 L446 628 L378 628 Z"
+        fill="#CDEDFD" opacity="0.65"/>
+
+  <!-- Bear body, paws and scarf -->
+  <path d="M406 640 C 406 572 448 536 512 536 C 576 536 618 572 618 640 Z" fill="#FFF6E3"/>
+  <path d="M430 640 C 430 596 462 568 512 568 C 562 568 594 596 594 640 Z" fill="#F1E5D2"/>
+  <path d="M402 600 C 442 618 582 618 622 600 L630 632 C 582 652 442 652 394 632 Z" fill="#E8433F"/>
+  <path d="M606 618 C 646 628 672 650 680 680 L650 694 C 640 668 622 654 596 646 Z" fill="#C73633"/>
+  <path d="M654 658 L678 650 L674 674 Z" fill="#C73633"/>
+  <ellipse cx="512" cy="658" rx="88" ry="24" fill="#5B6B78" opacity="0.35"/>
+  <path d="M424 652 C 446 636 478 632 512 632 C 546 632 578 636 600 652" stroke="#4A5864" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <ellipse cx="438" cy="650" rx="25" ry="18" fill="#FFF6E3"/>
+  <ellipse cx="586" cy="650" rx="25" ry="18" fill="#FFF6E3"/>
+
+  <!-- Bear head -->
+  <circle cx="440" cy="378" r="43" fill="#FFF6E3"/>
+  <circle cx="440" cy="378" r="24" fill="#DDEBF3"/>
+  <circle cx="584" cy="378" r="43" fill="#FFF6E3"/>
+  <circle cx="584" cy="378" r="24" fill="#DDEBF3"/>
+  <circle cx="512" cy="434" r="108" fill="#FFF6E3"/>
+  <path d="M416 468 C 432 514 464 540 512 540 C 560 540 592 514 608 468 C 600 514 564 556 512 556 C 460 556 424 514 416 468 Z"
+        fill="#E3EEF5"/>
+  <ellipse cx="512" cy="490" rx="70" ry="50" fill="#F7EEDC"/>
+  <ellipse cx="512" cy="464" rx="27" ry="19" fill="#26313C"/>
+  <ellipse cx="504" cy="458" rx="8" ry="6" fill="#5B6B78"/>
+  <circle cx="468" cy="418" r="13" fill="#26313C"/>
+  <circle cx="556" cy="418" r="13" fill="#26313C"/>
+  <circle cx="472" cy="413" r="5" fill="#FFFFFF"/>
+  <circle cx="560" cy="413" r="5" fill="#FFFFFF"/>
+  <path d="M484 502 C 496 516 528 516 540 502" stroke="#26313C" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <circle cx="444" cy="464" r="14" fill="#F7C0C6" opacity="0.55"/>
+  <circle cx="580" cy="464" r="14" fill="#F7C0C6" opacity="0.55"/>
+
+  <!-- Star badge on the visible nose -->
+  <circle cx="512" cy="706" r="36" fill="#F7C948"/>
+  <path d="M512 680 L520 700 L542 702 L525 716 L531 737 L512 725 L493 737 L499 716 L482 702 L504 700 Z"
+        fill="#FFF6E3"/>
+
+  <!-- Snowplow blade, split into two faces so it reads as a curved blade -->
+  <path d="M226 790 C 342 758 424 748 512 748 L512 842 C 418 842 330 852 238 880 Z"
+        fill="#EAF5FC"/>
+  <path d="M512 748 C 600 748 682 758 798 790 L786 880 C 694 852 606 842 512 842 Z"
+        fill="#C9DFEC"/>
+  <path d="M234 800 C 348 770 426 760 512 760 L512 776 C 426 776 350 786 236 816 Z"
+        fill="#FFFDF7"/>
+  <path d="M512 760 C 598 760 676 770 790 800 L788 816 C 674 786 598 776 512 776 Z"
+        fill="#FBF4E6"/>
+  <path d="M232 806 C 350 772 424 762 512 762 L512 790 C 424 790 350 800 236 834 Z"
+        fill="#E8433F"/>
+  <path d="M512 762 C 600 762 674 772 792 806 L788 834 C 674 800 600 790 512 790 Z"
+        fill="#D23A36"/>
+  <path d="M238 858 C 336 830 424 820 512 820 L512 846 C 424 846 336 856 242 884 Z"
+        fill="#5B6B78"/>
+  <path d="M512 820 C 600 820 688 830 786 858 L782 884 C 688 856 600 846 512 846 Z"
+        fill="#4A5864"/>
+  <path d="M512 748 L512 846" stroke="#DCCDB6" stroke-width="6" opacity="0.75"/>
+  <g stroke="#CFBEA6" stroke-width="4" stroke-linecap="round" opacity="0.35">
+    <path d="M394 778 L384 848"/>
+    <path d="M630 778 L640 848"/>
+  </g>
+  <g fill="#E8F2F8">
+    <circle cx="382" cy="850" r="6"/>
+    <circle cx="512" cy="844" r="6"/>
+    <circle cx="642" cy="850" r="6"/>
+  </g>
+  <path d="M224 800 C 242 776 268 772 286 788 C 302 802 316 802 326 794 C 342 782 362 786 370 802 C 354 814 318 818 286 812 C 260 808 240 806 224 812 Z"
+        fill="#FFFDF7"/>
+  <path d="M800 800 C 782 776 756 772 738 788 C 722 802 708 802 698 794 C 682 782 662 786 654 802 C 670 814 706 818 738 812 C 764 808 784 806 800 812 Z"
+        fill="#FFFDF7"/>
+  <path d="M654 786 C 664 752 696 732 728 740 C 756 748 772 768 776 792 C 752 780 728 780 706 790 C 686 798 668 796 654 786 Z"
+        fill="#FFFDF7"/>
+  <path d="M668 788 C 678 764 700 752 722 758 C 742 764 754 778 756 794 C 736 786 718 788 702 794 C 688 798 676 796 668 788 Z"
+        fill="#EAF7FD"/>
+  <g fill="#FFFFFF">
+    <circle cx="770" cy="712" r="14"/>
+    <circle cx="800" cy="736" r="8"/>
+    <circle cx="742" cy="694" r="7"/>
+  </g>
+
+  <!-- Plowed snow curl and spray -->
+  <path d="M104 908 C 140 848 216 832 282 860 C 320 876 340 896 350 924 C 302 944 242 950 184 944 C 150 940 122 928 104 908 Z"
+        fill="#FFFDF7"/>
+  <path d="M892 906 C 866 846 798 830 732 858 C 692 874 672 894 668 922 C 718 942 780 948 838 940 C 862 936 880 924 892 906 Z"
+        fill="#FFFDF7"/>
+  <path d="M138 926 C 200 894 294 896 374 918 C 450 940 574 940 650 918 C 730 894 822 894 886 926 C 848 970 758 988 654 984 C 584 982 548 962 512 962 C 476 962 440 982 370 984 C 266 988 176 970 138 926 Z"
+        fill="#FFFDF7"/>
+  <path d="M182 944 C 254 922 328 930 396 948 C 462 966 562 966 628 948 C 696 930 770 922 842 944 C 790 968 706 974 628 972 C 570 970 540 956 512 956 C 484 956 454 970 396 972 C 318 974 234 968 182 944 Z"
+        fill="#DCEFF8"/>
+  <g fill="#FFFFFF">
+    <circle cx="94" cy="872" r="17"/>
+    <circle cx="142" cy="836" r="10"/>
+    <circle cx="64" cy="838" r="9"/>
+    <circle cx="930" cy="866" r="17"/>
+    <circle cx="882" cy="832" r="10"/>
+    <circle cx="960" cy="832" r="9"/>
+  </g>
+  <g fill="#E8F6FD">
+    <path d="M236 874 L252 844 L268 874 Z"/>
+    <path d="M756 870 L772 840 L788 870 Z"/>
+    <path d="M322 852 L334 828 L346 852 Z"/>
+    <path d="M678 850 L690 826 L702 850 Z"/>
+  </g>
+
+  <!-- Snowflakes -->
+  <g fill="#FFFFFF">
+    <circle cx="146" cy="292" r="9"/>
+    <circle cx="332" cy="246" r="7"/>
+    <circle cx="748" cy="170" r="8"/>
+    <circle cx="944" cy="396" r="9"/>
+    <circle cx="864" cy="88" r="6"/>
+    <circle cx="66" cy="530" r="7"/>
+    <circle cx="270" cy="352" r="5"/>
+    <circle cx="700" cy="308" r="5"/>
+  </g>
+  <g stroke="#FFFFFF" stroke-width="7" stroke-linecap="round">
+    <path d="M196 142 L196 196 M170 155 L222 183 M222 155 L170 183"/>
+    <path d="M788 400 L788 442 M767 411 L809 431 M809 411 L767 431"/>
+    <path d="M970 214 L970 254 M951 224 L989 244 M989 224 L951 244"/>
+  </g>
+</svg>
