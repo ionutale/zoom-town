@@ -23,6 +23,7 @@ struct TrackPicker: View {
             .padding(.vertical, 4)
         }
         .frame(height: 104)
+        .demoScrollAnchor(model.isDemoLaunch)
         .accessibilityIdentifier("garage.tracks")
     }
 

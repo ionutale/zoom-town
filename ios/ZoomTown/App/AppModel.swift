@@ -83,6 +83,11 @@ final class AppModel {
     @ObservationIgnored private let store: SaveStoring
     @ObservationIgnored private let storeService: StoreServicing
 
+    /// Set only by the DEBUG demo launch arguments. Both stay false in
+    /// Release, where `DemoLaunch` does not even compile.
+    @ObservationIgnored private var demoMode = false
+    @ObservationIgnored private var demoUnlock = false
+
     init(
         route: AppRoute? = nil,
         store: SaveStoring? = nil,
@@ -96,7 +101,19 @@ final class AppModel {
         let resolvedAudio = audio ?? AudioEngine()
         let resolvedGameCenter = gameCenter ?? GameCenterService()
         let resolvedCloud = cloud ?? CloudSaveService()
-        let initialEntitlement = resolvedStoreService.entitlement
+        #if DEBUG
+        // The UI suite and screenshot script use these deterministic seeds.
+        // Nothing here exists in Release.
+        let demo = DemoLaunch(arguments: ProcessInfo.processInfo.arguments)
+        #endif
+        let initialEntitlement: Entitlement
+        #if DEBUG
+        initialEntitlement = demo?.fullUnlock == true
+            ? .full
+            : resolvedStoreService.entitlement
+        #else
+        initialEntitlement = resolvedStoreService.entitlement
+        #endif
         self.store = resolvedStore
         self.storeService = resolvedStoreService
         self.entitlement = initialEntitlement
@@ -105,6 +122,13 @@ final class AppModel {
         self.cloud = resolvedCloud
         self.gameCenterAuthenticated = resolvedGameCenter.isAuthenticated
         self.cloudStatus = (resolvedCloud as? CloudSaveObserving)?.status ?? .off
+
+        #if DEBUG
+        if let demo {
+            demoMode = true
+            demoUnlock = demo.fullUnlock
+        }
+        #endif
 
         #if DEBUG
         // UI tests start from the empty three-slot save. The argument is only
@@ -124,6 +148,17 @@ final class AppModel {
                 loaded.profiles[index] = normalize(profile, entitlement: initialEntitlement)
             }
         }
+        #if DEBUG
+        // Seeds are applied after the reset and the entitlement fallback, and
+        // are written straight back so a relaunch sees the same child.
+        if let demo {
+            let seeded = demo.apply(to: loaded)
+            if seeded != loaded {
+                loaded = seeded
+                resolvedStore.save(loaded)
+            }
+        }
+        #endif
         self.save = loaded
         self.lastPersistedLocal = loaded
         self.activeSlot = nil
@@ -135,36 +170,61 @@ final class AppModel {
             resolvedRoute = route
         } else {
             #if DEBUG
-            // The race screen can be exercised without a profile.
-            // `-race-demo-track <id>` opens any circuit and `-race-demo-car <id>`
-            // picks any driver, so the manual Snow Town check runs
-            // `-race-demo-track snow-town -race-demo-car polar-bear`.
-            // `-race-demo` stays the Sunny Town route with Bear.
-            let arguments = ProcessInfo.processInfo.arguments
-            let demoCar = arguments
-                .firstIndex(of: "-race-demo-car")
-                .flatMap { index in
-                    index + 1 < arguments.count
-                        ? CarID(demoArgument: arguments[index + 1])
-                        : nil
-                } ?? .bear
-            if let index = arguments.firstIndex(of: "-race-demo-track"),
-               index + 1 < arguments.count,
-               let id = TrackID(demoArgument: arguments[index + 1]) {
-                demoStart = (id, demoCar)
-            } else if arguments.contains("-race-demo") {
-                demoStart = (.sunnyTown, demoCar)
+            if let demo, demo.usesDemoRoute {
+                resolvedRoute = demo.route ?? .profiles
+                demoStart = demo.race
+            } else {
+                // The race screen can be exercised without a profile.
+                // `-race-demo-track <id>` opens any circuit and `-race-demo-car <id>`
+                // picks any driver, so the manual Snow Town check runs
+                // `-race-demo-track snow-town -race-demo-car polar-bear`.
+                // `-race-demo` stays the Sunny Town route with Bear.
+                let arguments = ProcessInfo.processInfo.arguments
+                let demoCar = arguments
+                    .firstIndex(of: "-race-demo-car")
+                    .flatMap { index in
+                        index + 1 < arguments.count
+                            ? CarID(demoArgument: arguments[index + 1])
+                            : nil
+                    } ?? .bear
+                if let index = arguments.firstIndex(of: "-race-demo-track"),
+                   index + 1 < arguments.count,
+                   let id = TrackID(demoArgument: arguments[index + 1]) {
+                    demoStart = (id, demoCar)
+                } else if arguments.contains("-race-demo") {
+                    demoStart = (.sunnyTown, demoCar)
+                }
+                resolvedRoute = demoStart == nil ? .profiles : .race
             }
+            #else
+            resolvedRoute = .profiles
             #endif
-            resolvedRoute = demoStart == nil ? .profiles : .race
         }
         self.route = resolvedRoute
 
+        #if DEBUG
+        // A demo garage or race belongs to the seeded Star child. Results and
+        // the trophy are recorded into that same slot.
+        if demo?.route == .garage || demo?.route == .race {
+            activeSlot = 0
+        }
+        #endif
+
         if let demoStart {
+            #if DEBUG
+            if demo?.seed != nil {
+                activeSlot = 0
+            }
+            #endif
             raceSession.start(
                 track: TrackCatalog.def(for: demoStart.track),
                 car: demoStart.car
             )
+            #if DEBUG
+            if let finish = demo?.finishBalloons {
+                raceSession.finishForDemo(balloons: finish)
+            }
+            #endif
         }
 
         // iCloud merges before the first frame so a second device never shows
@@ -188,6 +248,16 @@ final class AppModel {
                 self?.applyEntitlement(resolved)
             }
         }
+    }
+
+    /// True only while a DEBUG demo launch is running. Release always returns
+    /// false, so the demo scroll affordance is inert in a shipped app.
+    var isDemoLaunch: Bool {
+        #if DEBUG
+        demoMode
+        #else
+        false
+        #endif
     }
 
     // MARK: - Profile and garage
@@ -487,6 +557,7 @@ final class AppModel {
     /// Re-reads StoreKit. The root view calls this when the app becomes active
     /// so a refund or a Family Sharing purchase settles without a relaunch.
     func refreshEntitlement() async {
+        if demoUnlock { return }
         guard let observing = storeService as? EntitlementObserving else { return }
         let updated = await observing.refreshEntitlement()
         applyEntitlement(updated)
@@ -495,6 +566,10 @@ final class AppModel {
     /// Applies a resolved entitlement to the save. Stars and flags survive a
     /// downgrade; only the selected car and track fall back to the free tier.
     func applyEntitlement(_ next: Entitlement) {
+        // The demo entitlement is a DEBUG-only session view. StoreKit must
+        // never re-lock content in the middle of a test or screenshot run.
+        if demoUnlock { return }
+
         guard next != entitlement else {
             if next == .full {
                 surfacePendingTrophyIfNeeded()
@@ -563,6 +638,10 @@ final class AppModel {
     /// and on every foreground; also after another device writes the shared
     /// payload. When the cloud is unavailable the local save is untouched.
     func syncCloud() {
+        // A demo launch is a deterministic local session; a possibly stale
+        // iCloud payload must not replace the seeded save.
+        if demoMode { return }
+
         refreshCloudStatus()
         guard cloudStatus == .available else { return }
 
@@ -715,6 +794,11 @@ final class AppModel {
     private func persist() {
         store.save(save)
         updateCloudMirror()
+
+        if demoMode {
+            lastPersistedLocal = save
+            return
+        }
 
         refreshCloudStatus()
         guard cloudStatus == .available, cloudIsReady else { return }

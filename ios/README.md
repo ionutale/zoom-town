@@ -53,6 +53,22 @@ xcodebuild -project ZoomTown.xcodeproj -scheme ZoomTown \
   -configuration Release -destination 'generic/platform=iOS Simulator' build
 ```
 
+## Screenshots
+
+Capture the 6.9-inch and 6.5-inch App Store sets (Italian and English) with the
+deterministic DEBUG demo surfaces:
+
+```sh
+cd ios
+./scripts/capture-screenshots.sh
+```
+
+Output: `AppStore/screenshots/{6.9-inch,6.5-inch}/{it,en}/`. See
+`AppStore/screenshots/README.md` for the file list and the manual StoreKit step
+for the Full game sheet. XcodeGen wires `ZoomTown.storekit` to the Run action
+only, so a purchase/restore/refund pass uses Xcode's Run action, not the
+headless test action.
+
 ## Archive and export
 
 Signing for App Store distribution requires Xcode signed in to the

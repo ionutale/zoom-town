@@ -270,6 +270,24 @@ final class RaceSession {
         physics.stop()
     }
 
+    #if DEBUG
+    /// Completes the current race deterministically for the screenshot and
+    /// UI-test demo path. The result still flows through `finish(save:slot:
+    /// entitlement:)`, so stars, the trophy and the persisted save use the
+    /// same rules as a three-lap race. DEBUG only.
+    func finishForDemo(balloons count: Int) {
+        guard phase != .attract else { return }
+        balloons.setCollectedForDemo(count)
+        if let track {
+            raceDistance = track.length * Float(StarRules.laps)
+        }
+        phase = .finished
+        input = .neutral
+        physics.stop()
+        updateHud()
+    }
+    #endif
+
     // MARK: - Result
 
     /// Records the finished race into one profile slot.

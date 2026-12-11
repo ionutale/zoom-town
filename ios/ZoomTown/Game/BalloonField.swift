@@ -96,6 +96,17 @@ struct BalloonField {
         return Self.all[bestIndex]
     }
 
+    #if DEBUG
+    /// Marks `count` balloons as collected for the deterministic screenshot
+    /// finish. DEBUG only; a normal race always collects through `collect`.
+    mutating func setCollectedForDemo(_ count: Int) {
+        collected = min(StarRules.totalBalloons, max(0, count))
+        taken = (0..<StarRules.totalBalloons)
+            .map { $0 < collected }
+        currentLap = min(StarRules.laps - 1, collected / Self.perLap)
+    }
+    #endif
+
     /// Distance in lap progress, measured the short way across the finish
     /// line so a balloon just past the line is still reachable from just
     /// before it.

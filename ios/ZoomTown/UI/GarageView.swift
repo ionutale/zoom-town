@@ -114,6 +114,7 @@ struct GarageView: View {
             .padding(.vertical, 4)
         }
         .frame(height: 132)
+        .demoScrollAnchor(model.isDemoLaunch)
         .accessibilityIdentifier("garage.cars")
     }
 
