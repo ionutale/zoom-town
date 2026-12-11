@@ -4,16 +4,16 @@ Source of truth for the single non-consumable. The product is also configured in
 `ZoomTown/Resources/ZoomTown.storekit` for local testing. App Store Connect is
 the real store; this file is the copy to paste there.
 
-| Field | Value |
-| --- | --- |
-| Product ID | `com.aiu-media.zoomtown.full` |
-| Type | Non-consumable |
-| Reference name | `Full Game` |
-| Price | US base price **$2.99** (Apple's tier equivalent outside the US) |
-| Family Sharing | **On** |
-| Subscription | None |
-| Review screenshot | Full game sheet, captured from a StoreKit-enabled run |
-| Review notes | See `metadata/review_information/notes.txt` |
+| Field             | Value                                                            |
+| ----------------- | ---------------------------------------------------------------- |
+| Product ID        | `com.aiu-media.zoomtown.full`                                    |
+| Type              | Non-consumable                                                   |
+| Reference name    | `Full Game`                                                      |
+| Price             | US base price **$2.99** (Apple's tier equivalent outside the US) |
+| Family Sharing    | **On**                                                           |
+| Subscription      | None                                                             |
+| Review screenshot | Full game sheet, captured from a StoreKit-enabled run            |
+| Review notes      | See `metadata/review_information/notes.txt`                      |
 
 ## Localizations
 

@@ -2,8 +2,8 @@
 
 Portrait PNG sets for the two required phone sizes. No device frames, no alpha.
 
-| Folder | Size | Simulator |
-| --- | --- | --- |
+| Folder      | Size        | Simulator                   |
+| ----------- | ----------- | --------------------------- |
 | `6.9-inch/` | 1320 x 2868 | iPhone 16 Pro Max, iOS 18.5 |
 | `6.5-inch/` | 1242 x 2688 | iPhone 11 Pro Max, iOS 18.5 |
 

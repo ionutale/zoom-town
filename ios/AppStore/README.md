@@ -23,20 +23,20 @@ AppStore/
 
 ## Release identity
 
-| Field | Value |
-| --- | --- |
-| App name | `Zoom Town` |
-| Subtitle | `Toy-town kart racing for kids` (EN) / `Kart nella città giocattolo` (IT) |
-| Bundle ID | `com.aiu-media.zoomtown` |
-| Team | `V3YLAFRD23` (confirm the signed-in Apple ID can manage it) |
-| Version / build | `1.0.0` / `1` |
-| Platform | iPhone, iOS 18.0+, portrait only |
-| Price | Free download, one optional non-consumable at **$2.99** |
-| Categories | Games > Racing, secondary Family |
-| Age rating | 4+ |
-| Languages | English (U.S.) and Italian |
-| Privacy label | Data Not Collected |
-| Analytics / ads / backend | None |
+| Field                     | Value                                                                     |
+| ------------------------- | ------------------------------------------------------------------------- |
+| App name                  | `Zoom Town`                                                               |
+| Subtitle                  | `Toy-town kart racing for kids` (EN) / `Kart nella città giocattolo` (IT) |
+| Bundle ID                 | `com.aiu-media.zoomtown`                                                  |
+| Team                      | `V3YLAFRD23` (confirm the signed-in Apple ID can manage it)               |
+| Version / build           | `1.0.0` / `1`                                                             |
+| Platform                  | iPhone, iOS 18.0+, portrait only                                          |
+| Price                     | Free download, one optional non-consumable at **$2.99**                   |
+| Categories                | Games > Racing, secondary Family                                          |
+| Age rating                | 4+                                                                        |
+| Languages                 | English (U.S.) and Italian                                                |
+| Privacy label             | Data Not Collected                                                        |
+| Analytics / ads / backend | None                                                                      |
 
 The icon is a full-bleed 1024×1024 RGB PNG with no alpha, no text and no rounded
 corners: `ZoomTown/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`.

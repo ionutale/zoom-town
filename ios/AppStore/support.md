@@ -19,11 +19,11 @@ There is no login, no name to type and nothing to configure before playing.
 
 ## Free game and Full game
 
-| | Free | Full game |
-| --- | --- | --- |
-| Circuits | Sunny Town | All six, including Snow Town |
-| Cars | Bear | All five, including the polar bear snowplow |
-| Stars, trophy, profiles | Yes | Yes |
+|                         | Free       | Full game                                   |
+| ----------------------- | ---------- | ------------------------------------------- |
+| Circuits                | Sunny Town | All six, including Snow Town                |
+| Cars                    | Bear       | All five, including the polar bear snowplow |
+| Stars, trophy, profiles | Yes        | Yes                                         |
 
 The Full game is one optional in-app purchase at the App Store price shown on
 the purchase sheet (US base price **$2.99**). It is a one-time purchase, not a

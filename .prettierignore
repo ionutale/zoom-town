@@ -11,5 +11,8 @@ bun.lockb
 # SDD scratch workspace
 /.superpowers/
 
+# Xcode build output
+/ios/build/
+
 # Xcode-generated asset metadata
 /ios/ZoomTown/Resources/Assets.xcassets/
