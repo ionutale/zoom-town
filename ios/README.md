@@ -63,10 +63,14 @@ cd ios
 ./scripts/capture-screenshots.sh
 ```
 
-Output: `AppStore/screenshots/{6.9-inch,6.5-inch}/{it,en}/`. See
-`AppStore/screenshots/README.md` for the file list and the manual StoreKit step
-for the Full game sheet. XcodeGen wires `ZoomTown.storekit` to the Run action
-only, so a purchase/restore/refund pass uses Xcode's Run action, not the
+Output: `AppStore/screenshots/{6.9-inch,6.5-inch}/{it,en}/`. The script uses the
+stock `iPhone 17 Pro Max` (iOS 26.5) and `iPhone 11 Pro Max` (iOS 18.5)
+simulators, creating them on first run when the runtimes are installed. If a
+device or runtime is missing it stops with a clear error; override it with
+`ZT_DEVICE_69_NAME` / `ZT_DEVICE_65_NAME` and the matching `*_OS` variables.
+See `AppStore/screenshots/README.md` for the file list and the manual StoreKit
+step for the Full game sheet. XcodeGen wires `ZoomTown.storekit` to the Run
+action only, so a purchase/restore/refund pass uses Xcode's Run action, not the
 headless test action.
 
 ## Archive and export

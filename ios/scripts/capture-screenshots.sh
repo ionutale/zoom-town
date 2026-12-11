@@ -4,7 +4,7 @@
 # launches. The output is portrait PNG, no alpha and no device frame:
 #
 #   6.9-inch  1320 x 2868   iPhone 17 Pro Max (iOS 26.5)
-#   6.5-inch  1242 x 2688   iPhone 11 Pro Max Store (iOS 18.5)
+#   6.5-inch  1242 x 2688   iPhone 11 Pro Max (iOS 18.5)
 #
 # Usage:
 #   ./scripts/capture-screenshots.sh                 # both sizes, Italian+English
@@ -35,8 +35,18 @@ BUNDLE_ID="com.aiu-media.zoomtown"
 
 DEVICE_69_NAME="${ZT_DEVICE_69_NAME:-iPhone 17 Pro Max}"
 DEVICE_69_OS="${ZT_DEVICE_69_OS:-26.5}"
-DEVICE_65_NAME="${ZT_DEVICE_65_NAME:-iPhone 11 Pro Max Store}"
+DEVICE_69_TYPE="com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max"
+DEVICE_65_NAME="${ZT_DEVICE_65_NAME:-iPhone 11 Pro Max}"
 DEVICE_65_OS="${ZT_DEVICE_65_OS:-18.5}"
+DEVICE_65_TYPE="com.apple.CoreSimulator.SimDeviceType.iPhone-11-Pro-Max"
+
+# Only the stock default names are created on demand. An explicit
+# ZT_DEVICE_*_NAME override must already exist, so a typo never creates a
+# second simulator silently.
+CREATE_69=0
+CREATE_65=0
+[[ -z "${ZT_DEVICE_69_NAME:-}" ]] && CREATE_69=1
+[[ -z "${ZT_DEVICE_65_NAME:-}" ]] && CREATE_65=1
 
 WANT_DEVICE="all"
 WANT_LANG="all"
@@ -83,6 +93,53 @@ for runtime, devices in data.items():
             raise SystemExit(0)
 raise SystemExit(1)
 ' "$name" "$os"
+}
+
+resolve_runtime_id() {
+    local os="$1"
+    xcrun simctl list runtimes --json | python3 -c '
+import json, sys
+data = json.load(sys.stdin)["runtimes"]
+wanted = sys.argv[1].replace(".", "-")
+for runtime in data:
+    if runtime.get("isAvailable", True) and wanted in runtime["identifier"]:
+        print(runtime["identifier"])
+        raise SystemExit(0)
+raise SystemExit(1)
+' "$os"
+}
+
+# Resolves a simulator by name and OS, optionally creating the stock device on
+# the required runtime. Prints only the UDID so callers can capture it.
+ensure_simulator() {
+    local name="$1"
+    local os="$2"
+    local device_type="$3"
+    local may_create="$4"
+    local udid
+    local runtime_id
+
+    if udid="$(resolve_udid "$name" "$os")"; then
+        printf '%s\n' "$udid"
+        return 0
+    fi
+
+    if [[ "$may_create" != "1" ]]; then
+        return 1
+    fi
+
+    if ! runtime_id="$(resolve_runtime_id "$os")"; then
+        echo "ERROR: iOS $os simulator runtime is not installed." >&2
+        echo "Install it in Xcode > Settings > Components, or set the matching ZT_DEVICE_*_OS." >&2
+        return 1
+    fi
+
+    echo "Simulator '$name' ($os) not found; creating the stock device..." >&2
+    if ! udid="$(xcrun simctl create "$name" "$device_type" "$runtime_id")"; then
+        echo "ERROR: could not create simulator '$name' on $runtime_id." >&2
+        return 1
+    fi
+    printf '%s\n' "$udid"
 }
 
 boot_device() {
@@ -265,13 +322,23 @@ fi
 mkdir -p "$OUT_DIR"
 for size_dir in "${TARGET_SIZES[@]}"; do
     if [[ "$size_dir" == "6.9-inch" ]]; then
-        udid="$(resolve_udid "$DEVICE_69_NAME" "$DEVICE_69_OS")"
+        if ! udid="$(ensure_simulator "$DEVICE_69_NAME" "$DEVICE_69_OS" "$DEVICE_69_TYPE" "$CREATE_69")"; then
+            echo "ERROR: simulator '$DEVICE_69_NAME' ($DEVICE_69_OS) not found." >&2
+            echo "Install the runtime in Xcode > Settings > Components or set ZT_DEVICE_69_NAME to an existing device." >&2
+            exit 1
+        fi
         expected="1320x2868"
+        device_label="$DEVICE_69_NAME ($DEVICE_69_OS)"
     else
-        udid="$(resolve_udid "$DEVICE_65_NAME" "$DEVICE_65_OS")"
+        if ! udid="$(ensure_simulator "$DEVICE_65_NAME" "$DEVICE_65_OS" "$DEVICE_65_TYPE" "$CREATE_65")"; then
+            echo "ERROR: simulator '$DEVICE_65_NAME' ($DEVICE_65_OS) not found." >&2
+            echo "Install the runtime in Xcode > Settings > Components or set ZT_DEVICE_65_NAME to an existing device." >&2
+            exit 1
+        fi
         expected="1242x2688"
+        device_label="$DEVICE_65_NAME ($DEVICE_65_OS)"
     fi
-    echo "Capturing $size_dir on $DEVICE_69_NAME/$DEVICE_65_NAME simulator $udid..."
+    echo "Capturing $size_dir on $device_label, simulator $udid..."
     prepare_device "$udid"
     for lang in "${TARGET_LANGS[@]}"; do
         capture_set "$size_dir" "$udid" "$expected" "$lang"
