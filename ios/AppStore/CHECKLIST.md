@@ -315,10 +315,13 @@ Results recorded for build `1.0.0 (2)` (updated by the release agent):
 
 ## 6. TestFlight (internal)
 
-- [ ] App Store Connect → TestFlight → Internal Testing: create an internal
-      group (for example **Zoom Town internal**) with automatic distribution
-      enabled and add the team admins as internal testers.
-- [ ] Distribute build `1.0.0 (1)` to the internal group.
+- [x] App Store Connect → TestFlight → Internal Testing: internal group
+      **Zoom Town internal** created 2026-12-20 with automatic distribution
+      enabled; testers **Doinita Utale** (`doinita.utale@gmail.com`) and
+      **Ion Utale** (`utale.ion@gmail.com`) added (both Invited 2026-12-20).
+- [x] Builds `1.0.0 (2)` (the submitted build) and `1.0.0 (1)` distributed to
+      the group, both showing **Ready to Test** (expires in 90 days). Install
+      build `1.0.0 (2)` from TestFlight; ignore build 1.
 - [ ] Install the build from TestFlight on the physical iPhone (iOS 18+) and
       on the second Apple device signed in to the same Apple account.
 - [ ] Complete the device checks in section 7 and `sandbox-evidence.md`, then
