@@ -92,7 +92,7 @@ The shared rules that must not drift:
 - Stars earned in the Free tier are saved and carry into the Full unlock.
 - Car unlocks by stars are disabled in the iOS app. The web's `carsForStars` progression does not run here. Owning the Full unlock makes all five cars available; without it, only Bear is available. This is a deliberate deviation from the web rules (see `docs/adr/0003-storekit-full-unlock.md`).
 - The trophy requires three stars and the Full unlock. A child who reaches three stars in the Free tier sees the trophy once after purchasing.
-- The Full unlock is a single non-consumable product: `com.aiu-media.zoomtown.full` at $2.99 (US base price), with Family Sharing enabled.
+- The Full unlock is a single non-consumable product: `com.aiu_media.zoomtown.full` at $2.99 (US base price), with Family Sharing enabled.
 - The unlock entry lives in Settings and as a static "Full game" card in the garage. The results screen never stops the child with a purchase prompt.
 - The price shown in the UI comes from StoreKit's `displayPrice`; it is never hardcoded.
 - Restore Purchases is available on the unlock screen and in Settings.
@@ -294,7 +294,7 @@ iCloud uses `NSUbiquitousKeyValueStore` under `zoomtown.save.v1`:
 
 ### 6.7 StoreKit
 
-- Product: `com.aiu-media.zoomtown.full`, non-consumable, US base price $2.99, Family Sharing enabled.
+- Product: `com.aiu_media.zoomtown.full`, non-consumable, US base price $2.99, Family Sharing enabled.
 - Entitlement comes from `Transaction.currentEntitlements`; no custom receipt server.
 - Restore Purchases calls `AppStore.sync()` and re-reads entitlements.
 - The Full unlock gates every track except Sunny Town, every car except Bear, and Snow Town.
@@ -508,7 +508,7 @@ struct StarRules {
 - App record with name `Zoom Town`, subtitle `Toy-town kart racing for kids`.
 - Bundle `com.aiu-media.zoomtown`; team `V3YLAFRD23` (confirm).
 - Category Games > Racing, secondary Family; age rating 4+.
-- Free app with one non-consumable IAP `com.aiu-media.zoomtown.full` at $2.99, Family Sharing on.
+- Free app with one non-consumable IAP `com.aiu_media.zoomtown.full` at $2.99, Family Sharing on.
 - Game Center leaderboard `zoomtown.beststars` and seven achievements created in App Store Connect.
 - iCloud capability and `com.apple.developer.game-center` entitlement enabled.
 - 1024 px icon, launch screen, iPhone screenshots at 6.9-inch and 6.5-inch, Italian and English metadata.

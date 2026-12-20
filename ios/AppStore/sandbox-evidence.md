@@ -40,7 +40,7 @@ Expected: both pass on iOS 18.5. On iOS 26.5 they report
 - [ ] A signed Release build from the release commit (`xcodegen generate`;
       `./scripts/archive.sh`), installed through TestFlight or Xcode.
 - [ ] A sandbox Apple ID signed in to the test iPhone, with the app's IAP
-      available in App Store Connect (product `com.aiu-media.zoomtown.full`,
+      available in App Store Connect (product `com.aiu_media.zoomtown.full`,
       non-consumable, $2.99 US base, Family Sharing on).
 - [ ] A second sandbox account in the same Family Sharing group for the
       Family Sharing check.

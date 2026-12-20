@@ -12,7 +12,7 @@ import XCTest
 /// runtime skips with the signed-sandbox pointer instead of passing silently.
 @MainActor
 final class StoreKitLiveTests: XCTestCase {
-    private let productID = "com.aiu-media.zoomtown.full"
+    private let productID = "com.aiu_media.zoomtown.full"
 
     func testLivePurchaseRestoreAfterReinstallAndRefundRelock() async throws {
         let session = try makeSession()

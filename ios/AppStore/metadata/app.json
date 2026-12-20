@@ -1,10 +1,14 @@
 {
 	"app": {
 		"name": "Zoom Town",
+		"store_names": {
+			"en-US": "Zoom Town: Toy Kart Racing",
+			"it": "Zoom Town: Gare di Kart"
+		},
 		"bundle_id": "com.aiu-media.zoomtown",
 		"team_id": "V3YLAFRD23",
 		"version": "1.0.0",
-		"build": "1",
+		"build": "2",
 		"platform": "iOS",
 		"minimum_os": "18.0",
 		"devices": "iPhone",
@@ -33,7 +37,7 @@
 	},
 	"in_app_purchases": [
 		{
-			"product_id": "com.aiu-media.zoomtown.full",
+			"product_id": "com.aiu_media.zoomtown.full",
 			"reference_name": "Full Game",
 			"type": "NonConsumable",
 			"price_usd": "2.99",
@@ -177,6 +181,20 @@
 		"6.5-inch": {
 			"size": "1242x2688",
 			"simulator": "iPhone 11 Pro Max, iOS 18.5",
+			"locales": ["it", "en"],
+			"files": [
+				"01-snow-town-garage.png",
+				"02-snow-town-race.png",
+				"03-sunny-town-race.png",
+				"04-results.png",
+				"05-trophy.png",
+				"06-profiles.png",
+				"07-full-game.png"
+			]
+		},
+		"6.3-inch": {
+			"size": "1206x2622",
+			"simulator": "Derived from the 6.9-inch simulator captures for the App Store Connect iPhone medium display slot",
 			"locales": ["it", "en"],
 			"files": [
 				"01-snow-town-garage.png",

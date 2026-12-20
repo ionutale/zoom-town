@@ -15,7 +15,7 @@
 - iOS 18.0 deployment; iPhone only (`TARGETED_DEVICE_FAMILY = 1`); portrait only.
 - Bundle `com.aiu-media.zoomtown`; team `V3YLAFRD23` (confirm before signing).
 - Swift 6 language mode; strict concurrency; `@MainActor` UI and race state.
-- Free tier is exactly Sunny Town and Bear. Full unlock product is `com.aiu-media.zoomtown.full`, non-consumable, US base $2.99, Family Sharing on.
+- Free tier is exactly Sunny Town and Bear. Full unlock product is `com.aiu_media.zoomtown.full`, non-consumable, US base $2.99, Family Sharing on.
 - One `bestStars` 0–3 per profile; no per-track stars; no total-star totals.
 - No ads, subscriptions, analytics, third-party SDKs, accounts, chat, custom backend, race codes or runtime network.
 - Italian default and English in parity; all copy in the String Catalog.
@@ -884,7 +884,7 @@ Run focused tests; expected FAIL.
 
 - [ ] **Step 3: Implement the store and gating**
 
-Product `com.aiu-media.zoomtown.full`, non-consumable, $2.99, Family Sharing. Read `Transaction.currentEntitlements` at launch and on purchase; listen for transaction updates; restore calls `AppStore.sync()`. Gate the track picker, car picker, Snow Town entry and Settings card through `Entitlement`. The unlock sheet uses the StoreKit price, Restore and a Family Sharing note. No custom parental gate and no results-screen purchase prompt. Locked content shows a lock, not a star pip.
+Product `com.aiu_media.zoomtown.full`, non-consumable, $2.99, Family Sharing. Read `Transaction.currentEntitlements` at launch and on purchase; listen for transaction updates; restore calls `AppStore.sync()`. Gate the track picker, car picker, Snow Town entry and Settings card through `Entitlement`. The unlock sheet uses the StoreKit price, Restore and a Family Sharing note. No custom parental gate and no results-screen purchase prompt. Locked content shows a lock, not a star pip.
 
 - [ ] **Step 4: Run to verify pass, then commit**
 

@@ -43,13 +43,13 @@ struct StoreTransaction: Equatable, Sendable {
 
 /// StoreKit 2 implementation of the one-time Full unlock.
 ///
-/// The single non-consumable product is `com.aiu-media.zoomtown.full`. There is
+/// The single non-consumable product is `com.aiu_media.zoomtown.full`. There is
 /// no receipt server: the entitlement comes from `Transaction.currentEntitlements`,
 /// purchases are finished locally, and `restore()` calls `AppStore.sync()`.
 @MainActor
 final class StoreService: StoreServicing, EntitlementObserving, FullGamePricing {
     /// The product id in App Store Connect and `ZoomTown.storekit`.
-    static let productID = "com.aiu-media.zoomtown.full"
+    static let productID = "com.aiu_media.zoomtown.full"
 
     /// The last entitlement we resolved. It makes the first frame after launch
     /// use the last known tier instead of briefly normalizing a paid save to

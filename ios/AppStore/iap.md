@@ -6,7 +6,7 @@ the real store; this file is the copy to paste there.
 
 | Field             | Value                                                            |
 | ----------------- | ---------------------------------------------------------------- |
-| Product ID        | `com.aiu-media.zoomtown.full`                                    |
+| Product ID        | `com.aiu_media.zoomtown.full`                                    |
 | Type              | Non-consumable                                                   |
 | Reference name    | `Full Game`                                                      |
 | Price             | US base price **$2.99** (Apple's tier equivalent outside the US) |
@@ -47,7 +47,7 @@ Description: `Tutti e sei i tracciati e tutte e cinque le auto, condivisibili co
 
 1. Open the app record, then **Monetization > In-App Purchases**.
 2. Create a **Non-Consumable** with product ID
-   `com.aiu-media.zoomtown.full` and reference name `Full Game`.
+   `com.aiu_media.zoomtown.full` and reference name `Full Game`.
 3. Set the US price to **$2.99**, enable **Family Sharing**, and add the English
    and Italian display name and description above.
 4. Upload the review screenshot of the Full game sheet. Do not fake a price: run

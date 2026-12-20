@@ -1,4 +1,4 @@
-Zoom Town is a free download with one optional non-consumable in-app purchase, com.aiu-media.zoomtown.full, at the US base price of 2.99 USD. Family Sharing is enabled. There are no subscriptions, no ads, no analytics, no accounts and no custom backend.
+Zoom Town is a free download with one optional non-consumable in-app purchase, com.aiu_media.zoomtown.full, at the US base price of 2.99 USD. Family Sharing is enabled. There are no subscriptions, no ads, no analytics, no accounts and no custom backend.
 
 How to reach gameplay:
 1. Launch the app. The first screen is the profile picker; no login is required.

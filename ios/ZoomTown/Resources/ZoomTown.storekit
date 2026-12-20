@@ -20,7 +20,7 @@
           "locale" : "it_IT"
         }
       ],
-      "productID" : "com.aiu-media.zoomtown.full",
+      "productID" : "com.aiu_media.zoomtown.full",
       "referenceName" : "Full Game",
       "type" : "NonConsumable"
     }

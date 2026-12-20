@@ -3,13 +3,15 @@
 Uploading is account-holder work. Never commit an API key, `.p8` file, key id or
 issuer id to this repository.
 
-> Status 2026-12-20: `./scripts/archive.sh --build-number 1` produced
+> Verified 2026-12-20: `./scripts/archive.sh --build-number 2` produced
 > `ios/build/ZoomTown.xcarchive` and `ios/build/export/ZoomTown.ipa`
-> (`1.0.0 (1)`, distribution-signed, Game Center + iCloud entitlements).
-> The Path A upload attempt with the signed-in Xcode account failed with
-> `App record with bundle identifier "com.aiu-media.zoomtown" not found on App
-Store Connect.` Create the app record first (section 0 of
-> `ios/AppStore/CHECKLIST.md`), then rerun the Path A command below.
+> (`1.0.0 (2)`, distribution-signed, Game Center + iCloud entitlements), and
+> the Path A upload with the signed-in Xcode account succeeded
+> (`Uploading "Zoom Town.ipa" is complete.`, `Upload succeeded.`,
+> `** EXPORT SUCCEEDED **`). Build `1.0.0 (2)` processed as Ready to Submit,
+> was attached to version `1.0.0`, and the app was submitted for review. The
+> earlier build 1 upload carried the old hyphenated IAP product ID and is not
+> the submitted build.
 
 ## Path A: Xcode's signed-in account (no API key needed)
 
@@ -21,7 +23,7 @@ Manager or Admin access to team `V3YLAFRD23`.
 
 Complete section 0 of `ios/AppStore/CHECKLIST.md`: the App ID
 `com.aiu-media.zoomtown` exists with **Game Center** and **iCloud** enabled,
-the App Store Connect app record exists (name **Zoom Town**, iOS, primary
+the App Store Connect app record exists (name **Zoom Town: Toy Kart Racing**, iOS, primary
 language English (U.S.), bundle id `com.aiu-media.zoomtown`, SKU
 `zoomtown-ios-1`), and Xcode is signed in to the team. Upload fails with
 `App record with bundle identifier "com.aiu-media.zoomtown" not found on App
@@ -44,7 +46,7 @@ App Store Connect IPA. It stops at the IPA; uploading is a separate step.
 ### Upload from Xcode Organizer (GUI)
 
 1. Open Xcode > Window > Organizer > Archives.
-2. Select the `ZoomTown` archive for version `1.0.0 (1)`.
+2. Select the `ZoomTown` archive for version `1.0.0 (2)`.
 3. Click **Distribute App** > **App Store Connect** > **Upload**.
 4. Keep the default options (upload symbols, manage version and build number
    automatically off) and click **Upload**.

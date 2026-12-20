@@ -27,20 +27,20 @@ The step-by-step, copy-paste portal checklist is
 
 ## Release identity
 
-| Field                     | Value                                                                     |
-| ------------------------- | ------------------------------------------------------------------------- |
-| App name                  | `Zoom Town`                                                               |
-| Subtitle                  | `Toy-town kart racing for kids` (EN) / `Kart nella città giocattolo` (IT) |
-| Bundle ID                 | `com.aiu-media.zoomtown`                                                  |
-| Team                      | `V3YLAFRD23` (confirm the signed-in Apple ID can manage it)               |
-| Version / build           | `1.0.0` / `1`                                                             |
-| Platform                  | iPhone, iOS 18.0+, portrait only                                          |
-| Price                     | Free download, one optional non-consumable at **$2.99**                   |
-| Categories                | Games > Racing, secondary Family                                          |
-| Age rating                | 4+                                                                        |
-| Languages                 | English (U.S.) and Italian                                                |
-| Privacy label             | Data Not Collected                                                        |
-| Analytics / ads / backend | None                                                                      |
+| Field                     | Value                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| App Store name            | `Zoom Town: Toy Kart Racing` (EN) / `Zoom Town: Gare di Kart` (IT); home-screen name `Zoom Town` |
+| Subtitle                  | `Toy-town kart racing for kids` (EN) / `Kart nella città giocattolo` (IT)                        |
+| Bundle ID                 | `com.aiu-media.zoomtown`                                                                         |
+| Team                      | `V3YLAFRD23` (confirm the signed-in Apple ID can manage it)                                      |
+| Version / build           | `1.0.0` / `1`                                                                                    |
+| Platform                  | iPhone, iOS 18.0+, portrait only                                                                 |
+| Price                     | Free download, one optional non-consumable at **$2.99**                                          |
+| Categories                | Games > Racing, secondary Family                                                                 |
+| Age rating                | 4+                                                                                               |
+| Languages                 | English (U.S.) and Italian                                                                       |
+| Privacy label             | Data Not Collected                                                                               |
+| Analytics / ads / backend | None                                                                                             |
 
 The icon is a full-bleed 1024×1024 RGB PNG with no alpha, no text and no rounded
 corners: `ZoomTown/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`.
@@ -129,7 +129,7 @@ Check both URLs in a private browser window, on a phone, without a login:
 
 Follow `iap.md`. In short:
 
-- Product ID `com.aiu-media.zoomtown.full`, non-consumable, reference name
+- Product ID `com.aiu_media.zoomtown.full`, non-consumable, reference name
   `Full Game`, US price **$2.99**, **Family Sharing on**.
 - English and Italian display name and description are in `iap.md` and
   `metadata/app.json`.

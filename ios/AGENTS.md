@@ -18,7 +18,7 @@ These rules apply to `ios/` and take precedence over the root web `AGENTS.md` fo
 
 ## Services
 
-- **StoreKit:** product `com.aiu-media.zoomtown.full`, non-consumable, US base $2.99, Family Sharing on. The UI price comes from `displayPrice`, never hardcoded. Entitlement from `Transaction.currentEntitlements`; no receipt server.
+- **StoreKit:** product `com.aiu_media.zoomtown.full`, non-consumable, US base $2.99, Family Sharing on. The UI price comes from `displayPrice`, never hardcoded. Entitlement from `Transaction.currentEntitlements`; no receipt server.
 - **Game Center:** leaderboard `zoomtown.beststars` (0–3) and the seven `zt.*` achievements in `SPEC.md` section 6.6. Optional authentication; never block play; queue unsent achievements.
 - **iCloud:** `NSUbiquitousKeyValueStore` key `zoomtown.save.v1`, progress only. Device settings stay local. Local-first; no conflict UI.
 - **No custom network service in 1.0.**

@@ -33,11 +33,15 @@ APP_ICON_SOURCE = APPSTORE / "icon" / "zoom-town-icon.svg"
 
 LOCALES = ("en-US", "it")
 NAME = "Zoom Town"
+STORE_NAMES = {
+    "en-US": "Zoom Town: Toy Kart Racing",
+    "it": "Zoom Town: Gare di Kart",
+}
 BUNDLE_ID = "com.aiu-media.zoomtown"
 TEAM_ID = "V3YLAFRD23"
 VERSION = "1.0.0"
-BUILD = "1"
-IAP_ID = "com.aiu-media.zoomtown.full"
+BUILD = "2"
+IAP_ID = "com.aiu_media.zoomtown.full"
 LEADERBOARD_ID = "zoomtown.beststars"
 ACHIEVEMENT_IDS = (
     "zt.first_race",
@@ -207,8 +211,9 @@ def check_metadata() -> list[tuple[str, dict[str, int]]]:
                     fail(f"{locale}: {field}.txt must be {expected}")
 
         name = (folder / "name.txt").read_text(encoding="utf-8").strip() if (folder / "name.txt").is_file() else ""
-        if name and name != NAME:
-            fail(f"{locale}: name.txt must stay the brand name '{NAME}'")
+        expected_store_name = STORE_NAMES[locale]
+        if name and name != expected_store_name:
+            fail(f"{locale}: name.txt must be the App Store listing name '{expected_store_name}'")
 
         rows.append((locale, counts))
 
@@ -243,6 +248,8 @@ def check_manifest(rows: list[tuple[str, dict[str, int]]]) -> dict:
     store = manifest.get("store", {})
     if app.get("name") != NAME:
         fail(f"app.json app.name must be '{NAME}'")
+    if app.get("store_names") != STORE_NAMES:
+        fail(f"app.json app.store_names must be {STORE_NAMES}")
     if app.get("bundle_id") != BUNDLE_ID:
         fail(f"app.json app.bundle_id must be {BUNDLE_ID}")
     if app.get("team_id") != TEAM_ID:
@@ -339,8 +346,11 @@ def check_manifest(rows: list[tuple[str, dict[str, int]]]) -> dict:
         fail(f"app.json review.notes must point at an existing file under metadata/: {notes_path}")
 
     for locale, counts in rows:
-        if counts.get("name", 0) != len(NAME):
-            warnings.append(f"{locale}: name length {counts.get('name', 0)} differs from '{NAME}'")
+        expected_name = STORE_NAMES[locale]
+        if counts.get("name", 0) != len(expected_name):
+            warnings.append(
+                f"{locale}: name length {counts.get('name', 0)} differs from '{expected_name}'"
+            )
 
     return manifest
 
@@ -450,8 +460,8 @@ def check_game_center_source() -> None:
 
 def check_screenshots(manifest: dict) -> None:
     specs = manifest.get("screenshots", {})
-    if sorted(specs) != ["6.5-inch", "6.9-inch"]:
-        fail("app.json must describe the 6.5-inch and 6.9-inch screenshot sets")
+    if sorted(specs) != ["6.3-inch", "6.5-inch", "6.9-inch"]:
+        fail("app.json must describe the 6.3-inch, 6.5-inch and 6.9-inch screenshot sets")
 
     for size_name, spec in specs.items():
         size_match = re.fullmatch(r"(\d+)x(\d+)", str(spec.get("size", "")))
