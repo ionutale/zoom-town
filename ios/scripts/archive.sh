@@ -278,7 +278,15 @@ fi
 printf '\n==> Exporting the App Store IPA\n'
 "${EXPORT_CMD[@]}"
 
+# Xcode names the IPA after the app's display name ("Zoom Town.ipa").
+# Normalize it to the stable path the upload guide expects.
+EXPORTED_IPA="$(find "$EXPORT_DIR" -maxdepth 1 -type f -name '*.ipa' -print -quit)"
+[[ -n "$EXPORTED_IPA" ]] || die "Export finished without an .ipa in $EXPORT_DIR."
+if [[ "$EXPORTED_IPA" != "$IPA_PATH" ]]; then
+    mv "$EXPORTED_IPA" "$IPA_PATH"
+fi
+
 [[ -f "$IPA_PATH" ]] || die "Export finished but $IPA_PATH is missing. Check the xcodebuild output above."
 
 printf '\nDone: %s\n' "$IPA_PATH"
-printf 'Next: upload with the command in ios/scripts/upload.md, then follow the TestFlight checklist in ios/AppStore/README.md.\n'
+printf 'Next: upload with the signed-in Xcode account path in ios/scripts/upload.md, then follow ios/AppStore/CHECKLIST.md.\n'

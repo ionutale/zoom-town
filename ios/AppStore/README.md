@@ -6,7 +6,8 @@ setup are human steps; no credentials, signing profiles or API keys belong here.
 
 ```text
 AppStore/
-  README.md                 this checklist
+  README.md                 this release-packet reference
+  CHECKLIST.md              full human-owned App Store Connect / TestFlight checklist
   metadata/
     app.json                machine-readable app, store, IAP and Game Center fields
     en-US/                  deliver-compatible listing fields
@@ -20,6 +21,9 @@ AppStore/
   privacy-policy.md         content for https://aiu-media.com/zoom-town/privacy
   support.md                content for https://aiu-media.com/zoom-town/support
 ```
+
+The step-by-step, copy-paste portal checklist is
+[`CHECKLIST.md`](CHECKLIST.md); it follows the SWISH 1.0 release workflow.
 
 ## Release identity
 
@@ -106,11 +110,13 @@ The metadata points at:
 - Privacy: <https://aiu-media.com/zoom-town/privacy>
 - Support: <https://aiu-media.com/zoom-town/support>
 
-Publish the rendered contents of `privacy-policy.md` and `support.md` at those
-exact URLs before submitting. The support page keeps the studio's existing
-contact form at <https://aiu-media.com/en/#contact>; there is no public email
-address. Do not change the web app from this repository; hosting is a separate
-site change.
+Both pages are live in the `aiu-media` site repo as bilingual (English +
+Italian) pages and were verified returning 200 on 2026-12-20. The page copy is
+kept in sync with `privacy-policy.md` and `support.md` from this packet. The
+support page keeps the studio's existing contact form at
+<https://aiu-media.com/en/#contact> (Italian at
+<https://aiu-media.com/it/#contact>); there is no public email address. Do not
+change the web app from this repository; hosting is a separate site change.
 
 Check both URLs in a private browser window, on a phone, without a login:
 
@@ -204,10 +210,15 @@ Game Center or iCloud, enable those capabilities on the App ID and let automatic
 signing create a new profile. Both are release-account problems, not code
 failures; the dry run still passes without them.
 
-Upload the IPA with the App Store Connect API key commands in
-`scripts/upload.md`, or with the Transporter app. Wait for processing, answer the
-export compliance question with **No** (the app declares
-`ITSAppUsesNonExemptEncryption=false`), and attach the build to version 1.0.
+The upload flow mirrors the verified SWISH 1.0 release (`swish-3d`): archive
+and export the IPA locally, then upload it with the signed-in Xcode account
+(Path A in `ios/scripts/upload.md`). An App Store Connect API key is only a
+fallback. The full human-owned portal checklist is in `CHECKLIST.md`.
+
+Upload the IPA with the signed-in Xcode account path in `scripts/upload.md`, or
+with the Transporter app. Wait for processing, answer the export compliance
+question with **No** (the app declares `ITSAppUsesNonExemptEncryption=false`),
+and attach the build to version 1.0.
 
 ## 7. TestFlight and device pass
 
@@ -244,6 +255,9 @@ subtitle, screenshots, category, age rating, privacy label and price all match
 this packet.
 
 ## 8. Submit for review
+
+Follow [`CHECKLIST.md`](CHECKLIST.md) for every App Store Connect field and
+checkbox.
 
 - [ ] Build attached to version 1.0; export compliance answered.
 - [ ] `sandbox-evidence.md` completed on a signed build with a sandbox account:

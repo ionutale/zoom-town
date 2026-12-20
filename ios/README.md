@@ -90,6 +90,13 @@ xcodebuild -exportArchive -archivePath build/ZoomTown.xcarchive \
 
 Outputs live under the gitignored `ios/build/`.
 
+Upload the IPA with the signed-in Xcode account (Organizer or the temporary
+`destination=upload` ExportOptions command in `scripts/upload.md`), following
+the human-owned portal checklist in `AppStore/CHECKLIST.md`. An App Store
+Connect API key is only a fallback. Release signing, the signed archive, the
+upload, TestFlight and App Store Connect setup remain the manual steps in
+`AppStore/CHECKLIST.md`.
+
 ## Layout
 
 ```text
@@ -112,7 +119,7 @@ ios/
       Localizable.xcstrings
   ZoomTownTests/     Swift Testing unit tests
   ZoomTownUITests/   XCUITest launch, flow, live StoreKit and screenshot tests
-  AppStore/          metadata, screenshots, icon source, review packet
+  AppStore/          metadata, screenshots, icon source, release packet, CHECKLIST.md
   scripts/           asset export, icon, screenshots, archive, metadata check
   docs/adr/          iOS architecture decisions
 ```

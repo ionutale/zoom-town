@@ -28,7 +28,7 @@
 		"urls": {
 			"privacy": "https://aiu-media.com/zoom-town/privacy",
 			"support": "https://aiu-media.com/zoom-town/support",
-			"status": "must-be-live-before-submission"
+			"status": "live"
 		}
 	},
 	"in_app_purchases": [
