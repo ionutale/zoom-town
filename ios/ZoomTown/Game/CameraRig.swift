@@ -6,8 +6,8 @@ import simd
 /// The rig is a pure pose calculator: it turns a car pose into the camera's
 /// world position, look target and vertical field of view. It keeps no
 /// smoothing state, because a value-type `transform` is easy to test; the race
-/// view eases the yaw with `yawEaseAlpha(delta:)`, matching the web's 0.18 s
-/// position time constant.
+/// view eases the yaw with `yawEaseAlpha(delta:)` at a quick 0.05 s time
+/// constant so the camera follows sharp steering.
 struct CameraRig: Sendable {
     /// Height of the lens above the car, in metres.
     static let height: Float = 4.8
@@ -24,9 +24,9 @@ struct CameraRig: Sendable {
     static let boostFOV: Float = 71
     static let calmFOV: Float = 65
 
-    /// The web eases the camera with `1 - exp(-5.5 * dt)`, a 0.18 s time
-    /// constant. The same constant keeps the native camera's yaw smooth.
-    static let yawEaseSeconds: Float = 0.18
+    /// A quick 0.05 s time constant keeps the chase camera locked to the car's
+    /// yaw when steering snaps left or right.
+    static let yawEaseSeconds: Float = 0.05
 
     /// The circuit the car is racing on. Without one the rig anchors at the
     /// origin, which is all a pure FOV or offset test needs.

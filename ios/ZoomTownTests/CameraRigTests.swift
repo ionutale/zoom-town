@@ -41,9 +41,9 @@ import simd
         #expect(abs(race.target.z - 9) < 0.001)
     }
 
-    @Test func yawEaseUsesTheWebTimeConstant() {
-        // 1 - exp(-1) at the 0.18 s time constant, and no jump on a zero step.
-        let alpha = CameraRig.yawEaseAlpha(delta: 0.18)
+    @Test func yawEaseUsesTheSnappyTimeConstant() {
+        // 1 - exp(-1) at the 0.05 s time constant, and no jump on a zero step.
+        let alpha = CameraRig.yawEaseAlpha(delta: 0.05)
         #expect(abs(Double(alpha) - (1 - exp(-1))) < 0.0001)
         #expect(CameraRig.yawEaseAlpha(delta: 0) == 0)
     }

@@ -219,7 +219,7 @@ ZoomTown/
 - Tracks and scenery are code-built meshes, matching the web's no-external-art rule.
 - Static geometry is merged per material into shared `MeshResource` values. Repeated props share meshes and materials. A render spike must measure real draw counts and frame time before the content is expanded.
 - No real-time shadows and no post-processing. Use flat/unlit or high-roughness materials, contact-shadow blobs and a sky dome or background colour.
-- A `PerspectiveCamera` entity runs the chase camera: about 4.8 m above and 8.5 m behind, 68 degree vertical FOV, 71 during boost, 65 in calm mode. Camera yaw eases with the web's 0.18 s time constant.
+- A `PerspectiveCamera` entity runs the chase camera: about 4.8 m above and 8.5 m behind, 68 degree vertical FOV, 71 during boost, 65 in calm mode. Camera yaw eases with a 0.05 s time constant so steering responds immediately.
 - The game loop uses `SceneEvents.Update`; delta is clamped to 50 ms so a backgrounded app cannot teleport the car.
 - HUD data is published at about 20 Hz through an `@Observable` `HUDState`; SwiftUI renders the ribbon, balloon dots, lap pips, boost meter, speedometer and pause button.
 - Balloon pops and confetti use pooled entities or a particle emitter; if RealityKit authoring is too limited, confetti stays a SwiftUI overlay. The spike decides, and the choice is recorded in the ADR or plan notes.
