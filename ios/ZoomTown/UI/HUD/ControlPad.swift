@@ -44,11 +44,14 @@ final class RaceControls {
 
 /// The bottom controls: steer left and right in the corners with the boost
 /// button and its charge meter above them. Every target is at least 64 pt and
-/// all of it sits inside the safe area.
+/// all of it sits inside the safe area. The steer buttons are live during the
+/// countdown so a press held through GO already steers; boost is live only
+/// while racing.
 struct ControlPad: View {
     let controls: RaceControls
     let charges: Int
-    let enabled: Bool
+    let steerEnabled: Bool
+    let boostEnabled: Bool
     var advanced: Bool = false
     var lang: Lang = .it
 
@@ -60,7 +63,12 @@ struct ControlPad: View {
 
             VStack(spacing: 8) {
                 chargeMeter
-                boostButton
+                BoostButton(
+                    controls: controls,
+                    charges: charges,
+                    enabled: boostEnabled,
+                    lang: lang
+                )
             }
 
             if !advanced {
@@ -84,7 +92,7 @@ struct ControlPad: View {
         .padding(.horizontal, 22)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onChange(of: enabled) { _, isEnabled in
+        .onChange(of: steerEnabled) { _, isEnabled in
             if !isEnabled {
                 controls.releaseSteering()
             }
@@ -117,36 +125,6 @@ struct ControlPad: View {
         )
     }
 
-    private var boostButton: some View {
-        Button {
-            Haptics.medium()
-            controls.requestBoost()
-        } label: {
-            Image(systemName: "bolt.fill")
-                .font(.system(size: 30, weight: .heavy))
-                .foregroundStyle(charges > 0 ? Tokens.ink : Tokens.inkSoft)
-                .frame(width: 66, height: 66)
-                .background(
-                    Circle()
-                        .fill(charges > 0 ? Tokens.gold : Tokens.cream2)
-                        .shadow(color: Tokens.shadow, radius: 0, x: 0, y: 4)
-                )
-                .overlay(
-                    Circle()
-                        .stroke(Tokens.ink, lineWidth: 2.5)
-                )
-        }
-        .buttonStyle(.plain)
-        .frame(width: 76, height: 76)
-        .contentShape(Circle())
-        .opacity(enabled ? 1 : 0.6)
-        .accessibilityIdentifier("hud.boost")
-        .accessibilityLabel(L10n.key(.a11yBoost, lang: lang))
-        .accessibilityValue(
-            L10n.format(.a11yCountValue, lang: lang, charges, maxCharges)
-        )
-    }
-
     private func steerButton(
         direction: Double,
         systemName: String,
@@ -158,9 +136,74 @@ struct ControlPad: View {
             systemName: systemName,
             identifier: identifier,
             label: label,
-            enabled: enabled,
+            enabled: steerEnabled,
             controls: controls
         )
+    }
+}
+
+/// The boost button. It fires once on touch-down (a DragGesture with no
+/// minimum distance) instead of on touch-up, so the boost is immediate. It
+/// stays an accessible button with the same label and value for VoiceOver.
+private struct BoostButton: View {
+    let controls: RaceControls
+    let charges: Int
+    let enabled: Bool
+    let lang: Lang
+
+    @State private var held = false
+
+    private let maxCharges = CarTuning.maxCharges
+
+    var body: some View {
+        Image(systemName: "bolt.fill")
+            .font(.system(size: 30, weight: .heavy))
+            .foregroundStyle(charges > 0 ? Tokens.ink : Tokens.inkSoft)
+            .frame(width: 66, height: 66)
+            .background(
+                Circle()
+                    .fill(charges > 0 ? Tokens.gold : Tokens.cream2)
+                    .shadow(color: Tokens.shadow, radius: 0, x: 0, y: 4)
+            )
+            .overlay(
+                Circle()
+                    .stroke(Tokens.ink, lineWidth: 2.5)
+            )
+            .frame(width: 76, height: 76)
+            .contentShape(Circle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        guard enabled, !held else { return }
+                        held = true
+                        fire()
+                    }
+                    .onEnded { _ in
+                        held = false
+                    }
+            )
+            .onChange(of: enabled) { _, isEnabled in
+                if !isEnabled {
+                    held = false
+                }
+            }
+            .opacity(enabled ? 1 : 0.6)
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("hud.boost")
+            .accessibilityLabel(L10n.key(.a11yBoost, lang: lang))
+            .accessibilityValue(
+                L10n.format(.a11yCountValue, lang: lang, charges, maxCharges)
+            )
+            .accessibilityAction {
+                guard enabled else { return }
+                fire()
+            }
+    }
+
+    private func fire() {
+        Haptics.medium()
+        controls.requestBoost()
     }
 }
 

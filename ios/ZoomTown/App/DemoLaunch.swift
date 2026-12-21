@@ -28,6 +28,9 @@ struct DemoLaunch {
     var seedAllProfiles = false
     var race: (track: TrackID, car: CarID)?
     var finishBalloons: Int?
+    /// UI-test seed: boost charges granted at race start, like the balloons a
+    /// real race would have collected. DEBUG only.
+    var boostCharges: Int?
 
     /// Whether this launch owns the initial screen. A language-only override
     /// must leave the existing `-race-demo` route intact.
@@ -49,6 +52,10 @@ struct DemoLaunch {
 
         if let raw = value(after: "-demo-lang") {
             lang = Lang(rawValue: raw)
+        }
+
+        if let raw = value(after: "-demo-boost"), let count = Int(raw) {
+            boostCharges = min(CarTuning.maxCharges, max(0, count))
         }
 
         if let raw = value(after: "-demo-seed-profile") {
@@ -115,7 +122,8 @@ struct DemoLaunch {
             finishBalloons = StarRules.totalBalloons
         }
 
-        if route == nil, seed == nil, !seedAllProfiles, !fullUnlock, lang == nil {
+        if route == nil, seed == nil, !seedAllProfiles, !fullUnlock, lang == nil,
+           boostCharges == nil {
             return nil
         }
     }

@@ -286,6 +286,16 @@ final class RaceSession {
         physics.stop()
         updateHud()
     }
+
+    /// Grants boost charges for deterministic UI tests and screenshots. DEBUG
+    /// only; a normal race earns charges by collecting balloons.
+    func grantBoostForDemo(_ count: Int) {
+        guard phase != .attract else { return }
+        for _ in 0..<min(max(count, 0), CarTuning.maxCharges) {
+            physics.addCharge()
+        }
+        updateHud()
+    }
     #endif
 
     // MARK: - Result

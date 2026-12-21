@@ -227,6 +227,9 @@ final class AppModel {
                 car: demoStart.car
             )
             #if DEBUG
+            if let charges = demo?.boostCharges {
+                raceSession.grantBoostForDemo(charges)
+            }
             if let finish = demo?.finishBalloons {
                 raceSession.finishForDemo(balloons: finish)
             }

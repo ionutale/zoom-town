@@ -156,7 +156,7 @@ Settings, pause, Game Center status, iCloud status and the Full game entry are r
 ### 5.2 Controls and layout
 
 - Portrait only. No landscape layout.
-- Steer left and right buttons at the bottom, boost above them, pause at the top right.
+- Steer left and right buttons at the bottom, boost above them, pause at the top right. The steer buttons accept a press during the countdown and carry it into GO; boost fires on touch-down and is enabled only while racing.
 - Touch targets at least 64 pt with forgiving hit areas.
 - Drag steering in Advanced mode; 6 px dead zone, 64 px to full lock.
 - Safe-area insets for the notch and home indicator.

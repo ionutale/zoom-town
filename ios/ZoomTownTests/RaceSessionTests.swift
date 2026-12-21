@@ -160,6 +160,22 @@ import Testing
         }
     }
 
+    @Test func heldSteerDuringCountdownAppliesOnTheFirstRacingFrame() {
+        let session = RaceSession()
+        let track = testTrack
+        session.start(track: track, car: .bear)
+        let startHeading = session.carState.heading
+        session.input = CarInput(steer: -1)
+        for _ in 0..<60 { session.step(delta: step) }
+        #expect(session.phase == .racing)
+        #expect(abs(session.carState.heading - startHeading) < 0.0001)
+        #expect(session.carState.speed == 0)
+
+        session.step(delta: step)
+        #expect(session.carState.heading > startHeading + 0.1)
+        #expect(session.carState.speed > 0)
+    }
+
     // MARK: - Phase, laps and finish
 
     @Test func countdownThenThreeLapsFinishOnce() {

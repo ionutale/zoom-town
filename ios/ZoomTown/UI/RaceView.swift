@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import RealityKit
 import SwiftUI
@@ -34,6 +35,18 @@ struct RaceView: View {
     private var track: TrackDef {
         session.track ?? TrackCatalog.def(for: .sunnyTown)
     }
+
+    #if DEBUG
+    /// Locale-independent probe for the UI tests: steering and lateral offset.
+    private var probeValue: String {
+        String(
+            format: "steer=%.4f lateral=%.4f",
+            locale: Locale(identifier: "en_US_POSIX"),
+            controls.steer,
+            Double(session.carState.lateral)
+        )
+    }
+    #endif
 
     private var advanced: Bool { flow?.advancedDriving ?? false }
     private var calm: Bool { flow?.reducedMotion ?? false }
@@ -101,10 +114,20 @@ struct RaceView: View {
             ControlPad(
                 controls: controls,
                 charges: hud.boostCharges,
-                enabled: phase == .racing,
+                steerEnabled: phase == .racing || phase == .countdown,
+                boostEnabled: phase == .racing,
                 advanced: advanced,
                 lang: lang
             )
+
+            #if DEBUG
+            Color.clear
+                .frame(width: 1, height: 1)
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityIdentifier("hud.debugProbe")
+                .accessibilityValue(probeValue)
+            #endif
 
             if phase == .paused {
                 if showTutorial {
@@ -602,7 +625,7 @@ final class RaceSceneDriver {
     private func updateCamera(car: CarState, delta: Float) {
         guard let cameraEntity, let rig else { return }
 
-        // The web eases the chase yaw with a 0.18 s time constant.
+        // The chase yaw eases with a 0.05 s time constant.
         cameraYaw += CameraRig.shortestAngle(car.heading - cameraYaw)
             * CameraRig.yawEaseAlpha(delta: delta)
 

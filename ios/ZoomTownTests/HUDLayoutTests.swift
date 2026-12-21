@@ -40,4 +40,12 @@ import Testing
         controls.releaseSteering()
         #expect(controls.steer == 0)
     }
+
+    @Test @MainActor func boostRequestIsConsumedOnce() {
+        let controls = RaceControls()
+        #expect(!controls.consumeBoost())
+        controls.requestBoost()
+        #expect(controls.consumeBoost())
+        #expect(!controls.consumeBoost())
+    }
 }
