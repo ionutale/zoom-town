@@ -8,7 +8,7 @@
 		"bundle_id": "com.aiu-media.zoomtown",
 		"team_id": "V3YLAFRD23",
 		"version": "1.0.0",
-		"build": "2",
+		"build": "3",
 		"platform": "iOS",
 		"minimum_os": "18.0",
 		"devices": "iPhone",

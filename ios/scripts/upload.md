@@ -12,6 +12,10 @@ issuer id to this repository.
 > was attached to version `1.0.0`, and the app was submitted for review. The
 > earlier build 1 upload carried the old hyphenated IAP product ID and is not
 > the submitted build.
+>
+> Build `1.0.0 (3)` (2026-12-21, snappy controls) was archived, exported and
+> uploaded the same way (`Upload succeeded.`) and attached to version `1.0.0`
+> for the resubmission.
 
 ## Path A: Xcode's signed-in account (no API key needed)
 

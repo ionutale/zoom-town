@@ -12,31 +12,31 @@ the build is archived, exported and uploaded with the Xcode signed-in account
 
 ## Constants
 
-| Field                 | Value                                                                                                                                                                      |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App Store name (EN)   | **Zoom Town: Toy Kart Racing** (the exact name "Zoom Town" is already used on the App Store)                                                                               |
-| App Store name (IT)   | **Zoom Town: Gare di Kart**                                                                                                                                                |
-| Home-screen name      | **Zoom Town**                                                                                                                                                              |
-| App Store Connect ID  | `6849795981` (app record created 2026-12-20)                                                                                                                               |
-| Bundle ID             | `com.aiu-media.zoomtown` (note: no `.ios` suffix)                                                                                                                          |
-| SKU                   | `zoomtown-ios-1`                                                                                                                                                           |
-| Version / build       | `1.0.0 (2)` submitted; build `1` was the first upload before the product ID fix                                                                                            |
-| Team                  | `V3YLAFRD23` (seller: Doina utale)                                                                                                                                         |
-| Primary language      | **English (U.S.)**; additional store language **Italian**                                                                                                                  |
-| App languages         | Italian (default) and English, in parity                                                                                                                                   |
-| Price                 | **Free** download, one optional non-consumable at **$2.99** US base                                                                                                        |
-| Categories            | **Games > Racing** with **Games > Family** as the second subcategory                                                                                                       |
-| Age rating            | **4+**                                                                                                                                                                     |
-| Availability          | All territories (175 countries or regions)                                                                                                                                 |
-| Devices / orientation | iPhone only, portrait only, iOS 18.0+                                                                                                                                      |
-| Support URL           | <https://aiu-media.com/zoom-town/support>                                                                                                                                  |
-| Privacy URL           | <https://aiu-media.com/zoom-town/privacy>                                                                                                                                  |
-| Marketing URL         | Not supplied in the packet (leave empty)                                                                                                                                   |
-| Copyright             | `2026 AIU Media`                                                                                                                                                           |
-| In-app purchase       | `com.aiu_media.zoomtown.full` (ASC id `6849801135`) — Full Game, non-consumable, $2.99, Family Sharing on; hyphenated `com.aiu-media...` was rejected by App Store Connect |
-| Game Center           | Leaderboard `zoomtown.beststars` + 7 achievements (100 points)                                                                                                             |
-| iCloud                | `NSUbiquitousKeyValueStore` key `zoomtown.save.v1`                                                                                                                         |
-| Release               | **Automatically release this version** after approval                                                                                                                      |
+| Field                 | Value                                                                                                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App Store name (EN)   | **Zoom Town: Toy Kart Racing** (the exact name "Zoom Town" is already used on the App Store)                                                                                  |
+| App Store name (IT)   | **Zoom Town: Gare di Kart**                                                                                                                                                   |
+| Home-screen name      | **Zoom Town**                                                                                                                                                                 |
+| App Store Connect ID  | `6849795981` (app record created 2026-12-20)                                                                                                                                  |
+| Bundle ID             | `com.aiu-media.zoomtown` (note: no `.ios` suffix)                                                                                                                             |
+| SKU                   | `zoomtown-ios-1`                                                                                                                                                              |
+| Version / build       | `1.0.0 (3)` in review; build `1` was the first upload (old hyphenated IAP ID), build `2` was the first App Review submission (replaced by build `3` with the snappy controls) |
+| Team                  | `V3YLAFRD23` (seller: Doina utale)                                                                                                                                            |
+| Primary language      | **English (U.S.)**; additional store language **Italian**                                                                                                                     |
+| App languages         | Italian (default) and English, in parity                                                                                                                                      |
+| Price                 | **Free** download, one optional non-consumable at **$2.99** US base                                                                                                           |
+| Categories            | **Games > Racing** with **Games > Family** as the second subcategory                                                                                                          |
+| Age rating            | **4+**                                                                                                                                                                        |
+| Availability          | All territories (175 countries or regions)                                                                                                                                    |
+| Devices / orientation | iPhone only, portrait only, iOS 18.0+                                                                                                                                         |
+| Support URL           | <https://aiu-media.com/zoom-town/support>                                                                                                                                     |
+| Privacy URL           | <https://aiu-media.com/zoom-town/privacy>                                                                                                                                     |
+| Marketing URL         | Not supplied in the packet (leave empty)                                                                                                                                      |
+| Copyright             | `2026 AIU Media`                                                                                                                                                              |
+| In-app purchase       | `com.aiu_media.zoomtown.full` (ASC id `6849801135`) — Full Game, non-consumable, $2.99, Family Sharing on; hyphenated `com.aiu-media...` was rejected by App Store Connect    |
+| Game Center           | Leaderboard `zoomtown.beststars` + 7 achievements (100 points)                                                                                                                |
+| iCloud                | `NSUbiquitousKeyValueStore` key `zoomtown.save.v1`                                                                                                                            |
+| Release               | **Automatically release this version** after approval                                                                                                                         |
 
 ## Submission status — 2026-12-20
 
@@ -82,6 +82,31 @@ Still outstanding after submission:
   (`sandbox-evidence.md`); build `1.0.0 (2)` is available in TestFlight.
 - Monitor App Review email/questions; once approved the app releases
   automatically, then verify the public App Store listing (section 10).
+
+### Update — 2026-12-21 (build `1.0.0 (3)`, snappy controls)
+
+- Snappy-controls change implemented and pushed on `main`
+  (`f6c3b63..057de49`): assisted steering 3.1 rad/s low speed → 2.8 rad/s at
+  cruise, acceleration 8 m/s², camera yaw ease 0.05 s, a steer press held
+  through the 3-2-1 countdown carries into GO, and boost fires on touch-down.
+  Full tests passed on iPhone 17 Pro (26.5: 37 tests, 3 documented StoreKit
+  skips) and iPhone 16 Pro (18.5: 37 tests, 0 failures).
+- `./scripts/archive.sh` (build 3) archived and exported `1.0.0 (3)`; uploaded
+  with the signed-in Xcode account path → `Uploading "Zoom Town.ipa" is
+complete.`, `Upload succeeded.`. App Store Connect processed build
+  `1.0.0 (3)` and the TestFlight internal group **Zoom Town internal**
+  (automatic distribution) lists it with 2 invited testers.
+- The 2026-12-20 submission (build `1.0.0 (2)`, Waiting for Review) was
+  cancelled; the App Review page shows it as **Removed**. Build 2 was removed
+  from version `1.0.0`, build `1.0.0 (3)` was attached instead, the Full Game
+  IAP, Best stars leaderboard and 7 achievements were re-added to the draft
+  submission, and **10 Items** were submitted for App Review on 2026-12-21 at
+  3:50 PM (Submission ID `8420e0f3-cbf3-42e9-a3f9-7a53677e5b80`). App Store
+  Connect shows version `1.0.0` **Waiting for Review**, automatic release
+  after approval.
+- Still outstanding: install build `1.0.0 (3)` from TestFlight on the physical
+  devices, run the device/sandbox checklist (`sandbox-evidence.md`), monitor
+  App Review, then verify the public listing after automatic release.
 
 ## Prepared artifacts
 
@@ -429,6 +454,9 @@ signed TestFlight build.
 | 2026-12-20 | Game Center leaderboard `zoomtown.beststars` and 7 achievements created with EN/IT localizations and generated 512×512 art, all added for review.                                                                                                                                                                                                                                               |
 | 2026-12-20 | `./scripts/archive.sh --build-number 2` and signed-in Xcode upload succeeded → build `1.0.0 (2)` processed; attached to version `1.0.0`.                                                                                                                                                                                                                                                        |
 | 2026-12-20 | Version `1.0.0` metadata (EN/IT), 7 screenshots per locale, review notes, App Review contact, Game Center enabled, automatic release saved; **10 Items Submitted — Waiting for Review**.                                                                                                                                                                                                        |
+| 2026-12-21 | Snappy controls implemented (`f6c3b63..057de49`): steering 3.1/2.8 rad/s, acceleration 8 m/s², camera yaw ease 0.05 s, countdown steering carry-over, boost on touch-down; full tests green on iPhone 17 Pro (26.5) and iPhone 16 Pro (18.5); Release simulator build, archive dry-run and metadata validator pass.                                                                             |
+| 2026-12-21 | Build `1.0.0 (3)` archived/exported and uploaded via signed-in Xcode (`Upload succeeded.`); processed and automatically added to TestFlight group **Zoom Town internal** (2 invited testers).                                                                                                                                                                                                   |
+| 2026-12-21 | Cancelled the Waiting-for-Review submission for build 2 (now Removed), replaced build 2 with `1.0.0 (3)` on version 1.0.0, re-added Full Game IAP, Best stars leaderboard and 7 achievements, resubmitted 10 Items at 3:50 PM (Submission ID `8420e0f3-cbf3-42e9-a3f9-7a53677e5b80`) — **Waiting for Review**.                                                                                  |
 |            |                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Rollback / hold rules
