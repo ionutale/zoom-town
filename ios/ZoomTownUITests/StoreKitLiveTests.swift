@@ -15,6 +15,13 @@ final class StoreKitLiveTests: XCTestCase {
     private let productID = "com.aiu_media.zoomtown.full"
 
     func testLivePurchaseRestoreAfterReinstallAndRefundRelock() async throws {
+        // The 26.4+ simulator cannot sync the StoreKit test configuration from
+        // xcodebuild (FB22237318). Even when the product loads from cache,
+        // `buyProduct` and session overrides fail there; the 18.5 floor runs
+        // this test for real.
+        if StoreKitTestSupport.hasKnownSimulatorRegression {
+            throw XCTSkip(StoreKitTestSupport.skipReason)
+        }
         let session = try makeSession()
         let app = XCUIApplication()
         defer {

@@ -24,6 +24,13 @@ final class StoreKitScreenshotTests: XCTestCase {
         locale: String,
         price: String
     ) throws {
+        // The 26.4+ simulator cannot sync the StoreKit test configuration from
+        // xcodebuild (FB22237318): storefront/locale overrides and purchases
+        // fail there, so the locale price cannot be verified. The 18.5 floor
+        // runs these tests for real.
+        if StoreKitTestSupport.hasKnownSimulatorRegression {
+            throw XCTSkip(StoreKitTestSupport.skipReason)
+        }
         let url = try XCTUnwrap(
             Bundle(for: Self.self).url(
                 forResource: "ZoomTown",
