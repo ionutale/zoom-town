@@ -42,6 +42,35 @@ import Testing
         #expect(car.state.speed > 10.5 && car.state.speed <= 11.6)
     }
 
+    @Test func launchReachesCruiseWithinOneAndAHalfSeconds() {
+        var car = straightCar()
+        let track = straightTrack
+        for _ in 0..<90 { _ = car.step(delta: step, input: .neutral, track: track) }
+        #expect(abs(car.state.speed - CarTuning.cruise) < 0.001)
+    }
+
+    @Test func fullLockAtCruiseTurnsFortyDegreesInAQuarterSecond() {
+        var car = straightCar()
+        let track = straightTrack
+        _ = car.step(delta: step, input: .neutral, track: track)
+        car.state.speed = CarTuning.cruise
+        let startHeading = car.state.heading
+        for _ in 0..<15 { _ = car.step(delta: step, input: CarInput(steer: -1), track: track) }
+        // 2.8 rad/s for 0.25 s is 0.70 rad; allow for the small tangent pull.
+        #expect(car.state.heading - startHeading > 0.65)
+        #expect(car.state.heading - startHeading < 0.72)
+    }
+
+    @Test func boostWithNoChargesDoesNothing() {
+        var car = straightCar()
+        let track = straightTrack
+        _ = car.step(delta: step, input: .neutral, track: track)
+        let result = car.step(delta: step, input: CarInput(boost: true), track: track)
+        #expect(result.state.boostCharges == 0)
+        #expect(result.state.boostRemaining == 0)
+        #expect(result.state.speed <= CarTuning.cruise)
+    }
+
     @Test func carMakesProgressAlongTheTrack() {
         var car = straightCar()
         let track = straightTrack
@@ -220,7 +249,7 @@ import Testing
         #expect(abs(deadCar.state.lateral - controlCar.state.lateral) > 0.2)
     }
 
-    @Test func portedTuningMatchesTheWebValues() {
+    @Test func tuningMatchesTheAgreedValues() {
         #expect(abs(CarTuning.cruise - 11.5) < 0.0001)
         #expect(abs(CarTuning.advancedCruise - Float(50 / 3.6)) < 0.0001)
         #expect(abs(CarTuning.advancedTop - Float(52 / 3.6)) < 0.0001)
@@ -232,11 +261,11 @@ import Testing
             railContact: false
         )
         #expect(abs(assisted - 11.5) < 0.0001)
-        #expect(abs(CarTuning.acceleration - 6) < 0.0001)
+        #expect(abs(CarTuning.acceleration - 8) < 0.0001)
         #expect(abs(CarTuning.brakeMultiplier - 2.2) < 0.0001)
         #expect(abs(CarTuning.coastBrakeMultiplier - 2) < 0.0001)
-        #expect(abs(CarTuning.steeringRate(speed: 0) - 2.2) < 0.0001)
-        #expect(abs(CarTuning.steeringRate(speed: CarTuning.cruise) - 1.6) < 0.0001)
+        #expect(abs(CarTuning.steeringRate(speed: 0) - 3.1) < 0.0001)
+        #expect(abs(CarTuning.steeringRate(speed: CarTuning.cruise) - 2.8) < 0.0001)
         #expect(abs(CarTuning.railTargetFactor - 0.9) < 0.0001)
         #expect(abs(CarTuning.advancedRailTargetFactor - 0.65) < 0.0001)
 
@@ -370,7 +399,9 @@ import Testing
 
         // A backgrounded app can only advance the simulation by 50 ms.
         _ = car.step(delta: 1, input: .neutral, track: track)
-        #expect(car.state.speed <= 0.31)
+        #expect(
+            abs(car.state.speed - CarTuning.acceleration * Float(CarTuning.maxStep)) < 0.001
+        )
     }
 
     @Test func boostChargesStayInsideTheirRange() {

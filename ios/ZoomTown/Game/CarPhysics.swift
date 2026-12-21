@@ -9,7 +9,9 @@ struct PickupEvent: Equatable, Sendable {}
 ///
 /// Speeds are metres per second, rates are radians per second and timers are
 /// seconds. Keeping every value here gives a future Fast mode one place to
-/// change and keeps the physics free of magic numbers.
+/// change and keeps the physics free of magic numbers. `acceleration` and the
+/// steering rates are deliberately snappier than the web so the assisted
+/// buttons respond immediately.
 enum CarTuning {
     /// Assisted cruise, about 41 km/h.
     static let cruise: Float = 11.5
@@ -19,14 +21,16 @@ enum CarTuning {
     static let advancedTop: Float = 52 / 3.6
     static let advancedRampSeconds: Double = 2.5
 
-    static let acceleration: Float = 6
+    /// Snappier launch than the web's 6: 0 to cruise in about 1.4 s.
+    static let acceleration: Float = 8
     static let brakeMultiplier: Float = 2.2
     /// Used by the race session when the car is frozen or has finished.
     static let coastBrakeMultiplier: Float = 2
 
-    /// Steering eases from 2.2 rad/s when slow to 1.6 rad/s at cruise.
-    static let steerLow: Float = 2.2
-    static let steerHigh: Float = 1.6
+    /// Steering eases from 3.1 rad/s when slow to 2.8 rad/s at cruise
+    /// (a 4.1 m turning radius at cruise).
+    static let steerLow: Float = 3.1
+    static let steerHigh: Float = 2.8
 
     static let boostMultiplier: Float = 1.4
     static let advancedBoostMultiplier: Float = 1.15

@@ -430,7 +430,7 @@ struct StarRules {
 ### Unit
 
 - Track: closed spline length > 0; sampling at t = 0 and t = 1 agrees; lateral clamp keeps the car within half-width; lap wrap does not double-count.
-- Car: acceleration reaches cruise in about two seconds; steering rate eases with speed; boost lasts two seconds and restores exactly; rail contact reduces target speed; auto-recover returns to the last safe point; autopilot engages after five idle seconds and releases on input; advanced driving has no autopilot and honours the dead zone.
+- Car: acceleration reaches cruise in about one and a half seconds; steering rate eases with speed (3.1 rad/s to 2.8 rad/s); boost lasts two seconds and restores exactly; rail contact reduces target speed; auto-recover returns to the last safe point; autopilot engages after five idle seconds and releases on input; advanced driving has no autopilot and honours the dead zone.
 - Rules: 0–7 balloons gives one star, 8–14 gives two, 15 gives three; best stars never decrease; trophy requires three stars and the Full unlock.
 - Save: round-trip; corrupt save falls back; newer save preserves known fields; reset only the current profile; selected car falls back to Bear when locked.
 - Entitlement: free tier exposes Sunny Town and Bear only; Full unlock exposes six tracks and five cars; restore and refund transition correctly.
