@@ -382,7 +382,10 @@ App Store Connect → the app → iOS App → `1.0.0`.
       `ios/AppStore/previews/iphone-store-886x1920-it.mp4` for Italian in the
       App Preview slot (portrait 886×1920). Keep the 1320×2868
       `previews/iphone-6.9-{en,it}.mp4` files as design masters; see
-      `ios/AppStore/previews/README.md`.
+      `ios/AppStore/previews/README.md`. The App Preview and screenshot editor
+      is locked while the version is **Waiting for Review** (the media
+      manager's drop zones are disabled), so upload before submitting or once
+      the review outcome allows editing.
 - [ ] Build: select `1.0.0 (1)`.
 - [ ] In-App Purchases: attach `com.aiu_media.zoomtown.full` (section 3).
 - [ ] Game Center: enabled on the version with the leaderboard and all seven
@@ -466,6 +469,7 @@ signed TestFlight build.
 | 2026-12-21 | Snappy controls implemented (`f6c3b63..057de49`): steering 3.1/2.8 rad/s, acceleration 8 m/s², camera yaw ease 0.05 s, countdown steering carry-over, boost on touch-down; full tests green on iPhone 17 Pro (26.5) and iPhone 16 Pro (18.5); Release simulator build, archive dry-run and metadata validator pass.                                                                             |
 | 2026-12-21 | Build `1.0.0 (3)` archived/exported and uploaded via signed-in Xcode (`Upload succeeded.`); processed and automatically added to TestFlight group **Zoom Town internal** (2 invited testers).                                                                                                                                                                                                   |
 | 2026-12-21 | Cancelled the Waiting-for-Review submission for build 2 (now Removed), replaced build 2 with `1.0.0 (3)` on version 1.0.0, re-added Full Game IAP, Best stars leaderboard and 7 achievements, resubmitted 10 Items at 3:50 PM (Submission ID `8420e0f3-cbf3-42e9-a3f9-7a53677e5b80`) — **Waiting for Review**.                                                                                  |
+| 2026-12-23 | App Previews composed and validated from the real DEBUG app (`-ui-test-preview -demo-preview`) on iPhone 17 Pro Max / iOS 26.5: native masters `iphone-6.9-{en,it}.mp4` (1320×2868) and store variants `iphone-store-886x1920-{en,it}.mp4` (25.94 s EN, 25.83 s IT; H.264 High yuv420p 30 fps, AAC stereo 48 kHz; −18.7 LUFS). Unit suite 211 tests green (iPhone 17 Pro Max 26.5), Release simulator build succeeds with the preview scenario compiled out, validator passes (4 App Previews). App Store Connect checked: session signed in, version `1.0.0` still **Waiting for Review** and the media manager is read-only (drop zones disabled, no App Preview upload control). Per user decision the submission stays untouched; upload is pending the review outcome. |
 |            |                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Rollback / hold rules

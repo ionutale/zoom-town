@@ -126,3 +126,8 @@ iPhone version page. The 886×1920 variants exist because App Store Connect's
 2026 media manager rejected native 1320×2868 previews for SWISH 1.0 with
 `File dimensions are invalid`; the 1320×2868 files here remain the design
 masters and are not upload candidates unless the portal asks for them.
+
+On 2026-12-23 version 1.0.0 was **Waiting for Review** and the media manager
+was read-only (drop zones disabled, no App Preview upload control), so the
+upload is pending the review outcome: add the two files once the version page
+allows media edits again.
