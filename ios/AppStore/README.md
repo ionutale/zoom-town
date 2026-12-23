@@ -14,7 +14,8 @@ AppStore/
     it/                     deliver-compatible listing fields
     review_information/notes.txt   deliver review notes (not per locale)
   icon/zoom-town-icon.svg   icon source (rendered by scripts/generate-app-icon.sh)
-  screenshots/              6.9-inch and 6.5-inch sets, IT and EN
+  screenshots/              6.9-inch, 6.5-inch and 6.3-inch sets, IT and EN
+  previews/                 App Preview masters and 886×1920 upload variants, IT and EN, with caption plates and timelines
   iap.md                    Full game product copy and manual setup
   game-center.md            best-stars leaderboard and seven achievements
   sandbox-evidence.md       required signed-sandbox purchase/restore/refund record
@@ -64,7 +65,8 @@ Expected:
   `rsvg-convert` and ImageMagick only when regenerating or checking the icon;
   the committed PNG is enough to build the app.
 - The validator prints one row per locale and ends with
-  `OK: metadata, store manifest, ids, icon and screenshots pass`.
+  `OK: metadata, store manifest, ids, icon and screenshots pass`, then
+  `OK: 4 App Previews pass (EN/IT masters 1320x2868 + store variants 886x1920)`.
 - The archive dry run prints the resolved team, bundle, archive, export and IPA
   paths plus the exact `xcodebuild archive` and `xcodebuild -exportArchive`
   commands, and says `Dry run: no Xcode archive or export commands were executed.`
@@ -180,6 +182,19 @@ StoreKit `displayPrice`; it is produced by `StoreKitScreenshotTests` inside the
 capture script, not by a manual Xcode run. Upload the matching set for each
 store language; see `screenshots/README.md` for the shot list and regeneration
 command.
+
+App Previews live in `previews/`: `iphone-6.9-{en,it}.mp4` are native
+1320×2868 masters and `iphone-store-886x1920-{en,it}.mp4` are the 886×1920
+upload variants for the App Store Connect "iPhone with Dynamic Island (medium
+display)" slot. Each language has a `previews/captions/<lang>/` plate set and a
+`previews/iphone-6.9-<lang>.timeline.json` with its scenario events, caption
+cues, audio plan and loudness. The videos are recorded from the real Debug app
+driven by the `#if DEBUG` `PreviewScenario` launch arguments
+(`-ui-test-preview -demo-preview`), then composed with caption plates and an
+offline mix of the app's bundled music, voice lines and effects. Regenerate
+with `./scripts/capture-previews.sh` and
+`python3 scripts/compose-previews.py`; see `previews/README.md` for the
+scenario, caption copy and audio gains.
 
 ## 6. Archive and upload
 

@@ -13,7 +13,9 @@ from __future__ import annotations
 import json
 import plistlib
 import re
+import shutil
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -94,6 +96,18 @@ ANALYTICS_MARKERS = (
     "AppsFlyer",
     "FacebookSDK",
     "FBSDK",
+)
+PREVIEWS_DIR = APPSTORE / "previews"
+PREVIEW_LOCALES = ("en", "it")
+PREVIEW_MIN_SECONDS = 15.0
+PREVIEW_MAX_SECONDS = 30.0
+PREVIEW_SPECS = (
+    ("masters", "1320x2868", [f"iphone-6.9-{lang}.mp4" for lang in PREVIEW_LOCALES]),
+    (
+        "store",
+        "886x1920",
+        [f"iphone-store-886x1920-{lang}.mp4" for lang in PREVIEW_LOCALES],
+    ),
 )
 
 errors: list[str] = []
@@ -568,6 +582,166 @@ def check_docs() -> None:
         fail(f"an App Store Connect key must never be tracked: {path.relative_to(IOS_DIR)}")
 
 
+def probe_media(path: Path, label: str) -> dict | None:
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        fail("ffprobe is required to validate App Previews")
+        return None
+    try:
+        result = subprocess.run(
+            [
+                ffprobe,
+                "-v",
+                "error",
+                "-print_format",
+                "json",
+                "-show_format",
+                "-show_streams",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as error:
+        fail(f"{label}: ffprobe failed ({error})")
+        return None
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        fail(f"{label}: ffprobe returned invalid JSON ({error})")
+        return None
+
+
+def preview_frame_rate(value: object) -> float:
+    text = str(value or "0")
+    try:
+        if "/" in text:
+            numerator, denominator = text.split("/", 1)
+            return float(numerator) / float(denominator or 1)
+        return float(text)
+    except (ValueError, ZeroDivisionError):
+        return 0.0
+
+
+def check_previews(manifest: dict) -> None:
+    specs = manifest.get("previews", {})
+    if sorted(specs) != sorted(name for name, *_ in PREVIEW_SPECS):
+        fail("app.json must describe the App Preview masters and store variants")
+
+    for kind, size, files in PREVIEW_SPECS:
+        spec = specs.get(kind, {})
+        if spec.get("size") != size:
+            fail(f"app.json previews.{kind}.size must be {size}")
+        if spec.get("locales") != list(PREVIEW_LOCALES):
+            fail(f"app.json previews.{kind}.locales must be {list(PREVIEW_LOCALES)}")
+        if spec.get("files") != files:
+            fail(f"app.json previews.{kind}.files must list {files}")
+        width, height = (int(part) for part in size.split("x"))
+        for file_name in files:
+            path = PREVIEWS_DIR / file_name
+            label = f"preview {file_name}"
+            if not path.is_file():
+                fail(f"{label}: missing {path.relative_to(IOS_DIR)}")
+                continue
+            info = probe_media(path, label)
+            if info is None:
+                continue
+            streams = info.get("streams", [])
+            videos = [stream for stream in streams if stream.get("codec_type") == "video"]
+            audios = [stream for stream in streams if stream.get("codec_type") == "audio"]
+            if len(videos) != 1:
+                fail(f"{label}: expected one video stream, got {len(videos)}")
+            if len(audios) != 1:
+                fail(f"{label}: expected one audio stream, got {len(audios)}")
+            duration = float(info.get("format", {}).get("duration", 0) or 0)
+            if not PREVIEW_MIN_SECONDS <= duration <= PREVIEW_MAX_SECONDS:
+                fail(
+                    f"{label}: duration {duration:.2f}s outside "
+                    f"{PREVIEW_MIN_SECONDS:g}-{PREVIEW_MAX_SECONDS:g}s"
+                )
+            if videos:
+                video = videos[0]
+                if video.get("codec_name") != "h264":
+                    fail(f"{label}: video codec must be h264, got {video.get('codec_name')!r}")
+                if (video.get("width"), video.get("height")) != (width, height):
+                    fail(
+                        f"{label}: expected {width}x{height}, got "
+                        f"{video.get('width')}x{video.get('height')}"
+                    )
+                if video.get("pix_fmt") != "yuv420p":
+                    fail(f"{label}: pixel format must be yuv420p, got {video.get('pix_fmt')!r}")
+                for key in ("avg_frame_rate", "r_frame_rate"):
+                    if abs(preview_frame_rate(video.get(key)) - 30.0) > 0.1:
+                        fail(
+                            f"{label}: {key} must be 30 fps, got {video.get(key)!r}"
+                        )
+                video_duration = float(video.get("duration", duration) or 0)
+                if not PREVIEW_MIN_SECONDS <= video_duration <= PREVIEW_MAX_SECONDS:
+                    fail(
+                        f"{label}: video duration {video_duration:.2f}s outside "
+                        f"{PREVIEW_MIN_SECONDS:g}-{PREVIEW_MAX_SECONDS:g}s"
+                    )
+                if abs(video_duration - duration) > 0.35:
+                    fail(
+                        f"{label}: video duration {video_duration:.2f}s does not match "
+                        f"container {duration:.2f}s"
+                    )
+            if audios:
+                audio = audios[0]
+                if audio.get("codec_name") != "aac":
+                    fail(f"{label}: audio codec must be aac, got {audio.get('codec_name')!r}")
+                if int(audio.get("channels", 0)) != 2:
+                    fail(f"{label}: audio must be stereo, got {audio.get('channels')!r} channel(s)")
+                if str(audio.get("sample_rate")) != "48000":
+                    fail(f"{label}: audio sample rate must be 48000, got {audio.get('sample_rate')!r}")
+                audio_duration = float(audio.get("duration", duration) or 0)
+                if abs(audio_duration - duration) > 0.35:
+                    fail(
+                        f"{label}: audio duration {audio_duration:.2f}s does not match "
+                        f"container {duration:.2f}s"
+                    )
+
+    for lang in PREVIEW_LOCALES:
+        timeline_path = PREVIEWS_DIR / f"iphone-6.9-{lang}.timeline.json"
+        if not timeline_path.is_file():
+            fail(f"preview timeline missing: {timeline_path.relative_to(IOS_DIR)}")
+            continue
+        try:
+            timeline = json.loads(timeline_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as error:
+            fail(f"{timeline_path.name}: invalid JSON ({error})")
+            continue
+        if timeline.get("lang") != lang:
+            fail(f"{timeline_path.name}: lang must be {lang}")
+        captions = timeline.get("captions", [])
+        if len(captions) != 8:
+            fail(f"{timeline_path.name}: expected 8 caption cues, got {len(captions)}")
+        for index, cue in enumerate(captions):
+            png = PREVIEWS_DIR / str(cue.get("png", ""))
+            if not cue.get("text") or not png.is_file():
+                fail(f"{timeline_path.name}: caption {index + 1} text or PNG is missing")
+            start, end = float(cue.get("start", 0)), float(cue.get("end", 0))
+            if not 0 <= start < end:
+                fail(f"{timeline_path.name}: caption {index + 1} timing is invalid")
+            if index and start < float(captions[index - 1].get("end", 0)) - 0.001:
+                fail(f"{timeline_path.name}: caption {index + 1} overlaps the previous cue")
+        if not timeline.get("audio"):
+            fail(f"{timeline_path.name}: audio plan is empty")
+        events = {item.get("name") for item in timeline.get("events", [])}
+        missing = {"count_3", "count_2", "count_1", "racing", "pop_1", "boost", "finish"} - events
+        if missing:
+            fail(f"{timeline_path.name}: missing events {sorted(missing)}")
+
+        caption_dir = PREVIEWS_DIR / "captions" / lang
+        if not caption_dir.is_dir():
+            fail(f"{caption_dir.relative_to(IOS_DIR)}: caption folder is missing")
+        elif sorted(path.name for path in caption_dir.glob("*.png")) != sorted(
+            Path(cue.get("png", "")).name for cue in captions if cue.get("png")
+        ):
+            fail(f"{caption_dir.relative_to(IOS_DIR)}: caption PNGs do not match the timeline")
+
+
 def check_no_sdks() -> None:
     candidates = [PROJECT_SPEC, *list((IOS_DIR / "ZoomTown").rglob("*.swift"))]
     for path in candidates:
@@ -586,6 +760,7 @@ def main() -> int:
     check_storekit()
     check_game_center_source()
     check_screenshots(manifest)
+    check_previews(manifest)
     check_icon()
     check_docs()
     check_no_sdks()
@@ -610,6 +785,7 @@ def main() -> int:
         return 1
 
     print("\nOK: metadata, store manifest, ids, icon and screenshots pass")
+    print("OK: 4 App Previews pass (EN/IT masters 1320x2868 + store variants 886x1920)")
     print("Note: the privacy and support URLs must be live before submission.")
     return 0
 

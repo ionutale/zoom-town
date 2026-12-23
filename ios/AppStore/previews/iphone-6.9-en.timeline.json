@@ -1,0 +1,263 @@
+{
+  "lang": "en",
+  "output": "iphone-6.9-en.mp4",
+  "store_output": "iphone-store-886x1920-en.mp4",
+  "width": 1320,
+  "height": 2868,
+  "store_width": 886,
+  "store_height": 1920,
+  "fps": 30,
+  "duration": 25.939,
+  "source": {
+    "raw": "iphone-en-raw.mov",
+    "scenario_start_offset_seconds": 5.559,
+    "recording_start_lead_seconds": 0.25,
+    "video_trim_start_seconds": 5.809,
+    "frames_after_countdown": 1663,
+    "max_gap_seconds": 0.168
+  },
+  "events": [
+    {
+      "name": "garage",
+      "time": 0
+    },
+    {
+      "name": "tap_go",
+      "time": 2.129
+    },
+    {
+      "name": "count_3",
+      "time": 2.426
+    },
+    {
+      "name": "count_2",
+      "time": 3.439
+    },
+    {
+      "name": "count_1",
+      "time": 4.439
+    },
+    {
+      "name": "racing",
+      "time": 5.438
+    },
+    {
+      "name": "pop_1",
+      "time": 8.055
+    },
+    {
+      "name": "boost",
+      "time": 8.572
+    },
+    {
+      "name": "pop_2",
+      "time": 13.588
+    },
+    {
+      "name": "pop_3",
+      "time": 20.105
+    },
+    {
+      "name": "finish",
+      "time": 20.938
+    },
+    {
+      "name": "trophy_dismiss",
+      "time": 23.356
+    },
+    {
+      "name": "end",
+      "time": 25.939
+    }
+  ],
+  "captions": [
+    {
+      "text": "TOY-TOWN KART RACING",
+      "start": 0.15,
+      "end": 1.879,
+      "png": "captions/en/01-toy-town-kart-racing.png",
+      "x": 243,
+      "y": 584,
+      "width": 834,
+      "height": 94
+    },
+    {
+      "text": "BIG BUTTONS. NO READING.",
+      "start": 2.329,
+      "end": 5.238,
+      "png": "captions/en/02-big-buttons-no-reading.png",
+      "x": 212,
+      "y": 584,
+      "width": 896,
+      "height": 94
+    },
+    {
+      "text": "COLLECT THE BALLOONS",
+      "start": 5.688,
+      "end": 8.155,
+      "png": "captions/en/03-collect-the-balloons.png",
+      "x": 241,
+      "y": 584,
+      "width": 838,
+      "height": 94
+    },
+    {
+      "text": "TAP THE BOLT TO BOOST",
+      "start": 8.472,
+      "end": 10.972,
+      "png": "captions/en/04-tap-the-bolt-to-boost.png",
+      "x": 246,
+      "y": 584,
+      "width": 827,
+      "height": 94
+    },
+    {
+      "text": "SIX CIRCUITS. FIVE CARS.",
+      "start": 11.572,
+      "end": 14.888,
+      "png": "captions/en/05-six-circuits-five-cars.png",
+      "x": 257,
+      "y": 584,
+      "width": 805,
+      "height": 94
+    },
+    {
+      "text": "NO TIMERS. NO LOSING.",
+      "start": 15.288,
+      "end": 20.588,
+      "png": "captions/en/06-no-timers-no-losing.png",
+      "x": 271,
+      "y": 584,
+      "width": 777,
+      "height": 94
+    },
+    {
+      "text": "THREE STARS EARN A TROPHY",
+      "start": 21.288,
+      "end": 23.206,
+      "png": "captions/en/07-three-stars-earn-a-trophy.png",
+      "x": 174,
+      "y": 584,
+      "width": 971,
+      "height": 94
+    },
+    {
+      "text": "NO ADS. NO ACCOUNTS.",
+      "start": 23.606,
+      "end": 25.639,
+      "png": "captions/en/08-no-ads-no-accounts.png",
+      "x": 267,
+      "y": 584,
+      "width": 786,
+      "height": 94
+    }
+  ],
+  "audio": [
+    {
+      "sound": "music",
+      "file": "ZoomTown/Resources/Audio/music/town-loop.m4a",
+      "time": 0.0,
+      "gain_db": -7.0
+    },
+    {
+      "sound": "engine",
+      "file": "ZoomTown/Resources/Audio/sfx/engine.m4a",
+      "time": 2.426,
+      "gain_db": -19.0
+    },
+    {
+      "sound": "beep",
+      "file": "ZoomTown/Resources/Audio/sfx/beep.m4a",
+      "time": 2.426,
+      "gain_db": -9.63
+    },
+    {
+      "sound": "voice:count_3",
+      "file": "ZoomTown/Resources/Audio/voice/en/count_3.m4a",
+      "time": 2.426,
+      "gain_db": 0.0
+    },
+    {
+      "sound": "beep",
+      "file": "ZoomTown/Resources/Audio/sfx/beep.m4a",
+      "time": 3.439,
+      "gain_db": -9.63
+    },
+    {
+      "sound": "voice:count_2",
+      "file": "ZoomTown/Resources/Audio/voice/en/count_2.m4a",
+      "time": 3.439,
+      "gain_db": 0.0
+    },
+    {
+      "sound": "beep",
+      "file": "ZoomTown/Resources/Audio/sfx/beep.m4a",
+      "time": 4.439,
+      "gain_db": -9.63
+    },
+    {
+      "sound": "voice:count_1",
+      "file": "ZoomTown/Resources/Audio/voice/en/count_1.m4a",
+      "time": 4.439,
+      "gain_db": 0.0
+    },
+    {
+      "sound": "go",
+      "file": "ZoomTown/Resources/Audio/sfx/beep.m4a",
+      "time": 5.438,
+      "gain_db": -6.38
+    },
+    {
+      "sound": "voice:go",
+      "file": "ZoomTown/Resources/Audio/voice/en/go.m4a",
+      "time": 5.438,
+      "gain_db": 0.0
+    },
+    {
+      "sound": "pop",
+      "file": "ZoomTown/Resources/Audio/sfx/pop.m4a",
+      "time": 8.055,
+      "gain_db": -5.35
+    },
+    {
+      "sound": "boost",
+      "file": "ZoomTown/Resources/Audio/sfx/boost.m4a",
+      "time": 8.572,
+      "gain_db": -5.85
+    },
+    {
+      "sound": "pop",
+      "file": "ZoomTown/Resources/Audio/sfx/pop.m4a",
+      "time": 13.588,
+      "gain_db": -5.35
+    },
+    {
+      "sound": "pop",
+      "file": "ZoomTown/Resources/Audio/sfx/pop.m4a",
+      "time": 20.105,
+      "gain_db": -5.35
+    },
+    {
+      "sound": "star",
+      "file": "ZoomTown/Resources/Audio/sfx/star.m4a",
+      "time": 20.938,
+      "gain_db": -5.35
+    },
+    {
+      "sound": "trophy",
+      "file": "ZoomTown/Resources/Audio/sfx/trophy.m4a",
+      "time": 20.938,
+      "gain_db": -5.35
+    },
+    {
+      "sound": "voice:trophy",
+      "file": "ZoomTown/Resources/Audio/voice/en/trophy.m4a",
+      "time": 20.938,
+      "gain_db": 0.0
+    }
+  ],
+  "loudness": {
+    "integrated_lufs": "-18.65",
+    "true_peak_db": "-0.90"
+  }
+}

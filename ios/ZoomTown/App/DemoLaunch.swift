@@ -122,6 +122,20 @@ struct DemoLaunch {
             finishBalloons = StarRules.totalBalloons
         }
 
+        if arguments.contains("-demo-preview") {
+            // App Preview recording: the garage opens with Snow Town and the
+            // polar bear selected, two saved stars and the trophy still
+            // unseen, so the scripted race ends on the three-star trophy.
+            fullUnlock = true
+            seed = Seed(
+                stars: 2,
+                trophySeen: false,
+                track: .snowTown,
+                car: .polarBear
+            )
+            route = .garage
+        }
+
         if route == nil, seed == nil, !seedAllProfiles, !fullUnlock, lang == nil,
            boostCharges == nil {
             return nil

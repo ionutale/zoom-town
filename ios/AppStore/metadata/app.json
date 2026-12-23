@@ -207,6 +207,27 @@
 			]
 		}
 	},
+	"previews": {
+		"masters": {
+			"size": "1320x2868",
+			"simulator": "iPhone 17 Pro Max, iOS 26.5",
+			"locales": ["en", "it"],
+			"files": [
+				"iphone-6.9-en.mp4",
+				"iphone-6.9-it.mp4"
+			]
+		},
+		"store": {
+			"size": "886x1920",
+			"slot": "iPhone with Dynamic Island (medium display)",
+			"simulator": "Derived from the 1320x2868 iPhone 17 Pro Max captures for the App Store Connect iPhone medium-display slot",
+			"locales": ["en", "it"],
+			"files": [
+				"iphone-store-886x1920-en.mp4",
+				"iphone-store-886x1920-it.mp4"
+			]
+		}
+	},
 	"review": {
 		"demo_account_required": false,
 		"notes": "review_information/notes.txt",

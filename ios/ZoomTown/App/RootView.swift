@@ -55,6 +55,13 @@ struct RootView: View {
         .task {
             await model.startGameCenter()
         }
+        #if DEBUG
+        // App Preview recording: drives the seeded garage and race. A no-op
+        // in every launch without `-ui-test-preview`.
+        .task {
+            await PreviewScenario.shared.run(model: model)
+        }
+        #endif
         // A refund or a Family Sharing purchase can settle while the app is in
         // the background. Re-read StoreKit on return instead of waiting for a
         // relaunch.

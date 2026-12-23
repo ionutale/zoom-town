@@ -1,0 +1,263 @@
+{
+  "lang": "it",
+  "output": "iphone-6.9-it.mp4",
+  "store_output": "iphone-store-886x1920-it.mp4",
+  "width": 1320,
+  "height": 2868,
+  "store_width": 886,
+  "store_height": 1920,
+  "fps": 30,
+  "duration": 25.834,
+  "source": {
+    "raw": "iphone-it-raw.mov",
+    "scenario_start_offset_seconds": 5.633,
+    "recording_start_lead_seconds": 0.25,
+    "video_trim_start_seconds": 5.883,
+    "frames_after_countdown": 1562,
+    "max_gap_seconds": 0.182
+  },
+  "events": [
+    {
+      "name": "garage",
+      "time": 0
+    },
+    {
+      "name": "tap_go",
+      "time": 2.023
+    },
+    {
+      "name": "count_3",
+      "time": 2.305
+    },
+    {
+      "name": "count_2",
+      "time": 3.317
+    },
+    {
+      "name": "count_1",
+      "time": 4.317
+    },
+    {
+      "name": "racing",
+      "time": 5.317
+    },
+    {
+      "name": "pop_1",
+      "time": 7.95
+    },
+    {
+      "name": "boost",
+      "time": 8.483
+    },
+    {
+      "name": "pop_2",
+      "time": 13.467
+    },
+    {
+      "name": "pop_3",
+      "time": 19.983
+    },
+    {
+      "name": "finish",
+      "time": 20.833
+    },
+    {
+      "name": "trophy_dismiss",
+      "time": 23.233
+    },
+    {
+      "name": "end",
+      "time": 25.834
+    }
+  ],
+  "captions": [
+    {
+      "text": "KART NELLA CITT\u00c0 GIOCATTOLO",
+      "start": 0.15,
+      "end": 1.773,
+      "png": "captions/it/01-kart-nella-citt-giocattolo.png",
+      "x": 141,
+      "y": 577,
+      "width": 1038,
+      "height": 108
+    },
+    {
+      "text": "PULSANTI GRANDI. SENZA LEGGERE.",
+      "start": 2.223,
+      "end": 5.117,
+      "png": "captions/it/02-pulsanti-grandi-senza-leggere.png",
+      "x": 101,
+      "y": 585,
+      "width": 1118,
+      "height": 92
+    },
+    {
+      "text": "RACCOGLI I PALLONCINI",
+      "start": 5.567,
+      "end": 8.05,
+      "png": "captions/it/03-raccogli-i-palloncini.png",
+      "x": 265,
+      "y": 584,
+      "width": 789,
+      "height": 94
+    },
+    {
+      "text": "TOCCA IL FULMINE: TURBO",
+      "start": 8.383,
+      "end": 10.883,
+      "png": "captions/it/04-tocca-il-fulmine-turbo.png",
+      "x": 222,
+      "y": 584,
+      "width": 875,
+      "height": 94
+    },
+    {
+      "text": "SEI CIRCUITI. CINQUE AUTO.",
+      "start": 11.483,
+      "end": 14.767,
+      "png": "captions/it/05-sei-circuiti-cinque-auto.png",
+      "x": 215,
+      "y": 584,
+      "width": 890,
+      "height": 94
+    },
+    {
+      "text": "NESSUN TIMER. NESSUNO PERDE.",
+      "start": 15.167,
+      "end": 20.483,
+      "png": "captions/it/06-nessun-timer-nessuno-perde.png",
+      "x": 135,
+      "y": 584,
+      "width": 1050,
+      "height": 94
+    },
+    {
+      "text": "TRE STELLE, UN TROFEO",
+      "start": 21.183,
+      "end": 23.083,
+      "png": "captions/it/07-tre-stelle-un-trofeo.png",
+      "x": 250,
+      "y": 580,
+      "width": 819,
+      "height": 102
+    },
+    {
+      "text": "NIENTE PUBBLICIT\u00c0. NIENTE ACCOUNT.",
+      "start": 23.483,
+      "end": 25.534,
+      "png": "captions/it/08-niente-pubblicit-niente-account.png",
+      "x": 108,
+      "y": 580,
+      "width": 1104,
+      "height": 102
+    }
+  ],
+  "audio": [
+    {
+      "sound": "music",
+      "file": "ZoomTown/Resources/Audio/music/town-loop.m4a",
+      "time": 0.0,
+      "gain_db": -7.0
+    },
+    {
+      "sound": "engine",
+      "file": "ZoomTown/Resources/Audio/sfx/engine.m4a",
+      "time": 2.305,
+      "gain_db": -19.0
+    },
+    {
+      "sound": "beep",
+      "file": "ZoomTown/Resources/Audio/sfx/beep.m4a",
+      "time": 2.305,
+      "gain_db": -9.63
+    },
+    {
+      "sound": "voice:count_3",
+      "file": "ZoomTown/Resources/Audio/voice/it/count_3.m4a",
+      "time": 2.305,
+      "gain_db": 0.0
+    },
+    {
+      "sound": "beep",
+      "file": "ZoomTown/Resources/Audio/sfx/beep.m4a",
+      "time": 3.317,
+      "gain_db": -9.63
+    },
+    {
+      "sound": "voice:count_2",
+      "file": "ZoomTown/Resources/Audio/voice/it/count_2.m4a",
+      "time": 3.317,
+      "gain_db": 0.0
+    },
+    {
+      "sound": "beep",
+      "file": "ZoomTown/Resources/Audio/sfx/beep.m4a",
+      "time": 4.317,
+      "gain_db": -9.63
+    },
+    {
+      "sound": "voice:count_1",
+      "file": "ZoomTown/Resources/Audio/voice/it/count_1.m4a",
+      "time": 4.317,
+      "gain_db": 0.0
+    },
+    {
+      "sound": "go",
+      "file": "ZoomTown/Resources/Audio/sfx/beep.m4a",
+      "time": 5.317,
+      "gain_db": -6.38
+    },
+    {
+      "sound": "voice:go",
+      "file": "ZoomTown/Resources/Audio/voice/it/go.m4a",
+      "time": 5.317,
+      "gain_db": 0.0
+    },
+    {
+      "sound": "pop",
+      "file": "ZoomTown/Resources/Audio/sfx/pop.m4a",
+      "time": 7.95,
+      "gain_db": -5.35
+    },
+    {
+      "sound": "boost",
+      "file": "ZoomTown/Resources/Audio/sfx/boost.m4a",
+      "time": 8.483,
+      "gain_db": -5.85
+    },
+    {
+      "sound": "pop",
+      "file": "ZoomTown/Resources/Audio/sfx/pop.m4a",
+      "time": 13.467,
+      "gain_db": -5.35
+    },
+    {
+      "sound": "pop",
+      "file": "ZoomTown/Resources/Audio/sfx/pop.m4a",
+      "time": 19.983,
+      "gain_db": -5.35
+    },
+    {
+      "sound": "star",
+      "file": "ZoomTown/Resources/Audio/sfx/star.m4a",
+      "time": 20.833,
+      "gain_db": -5.35
+    },
+    {
+      "sound": "trophy",
+      "file": "ZoomTown/Resources/Audio/sfx/trophy.m4a",
+      "time": 20.833,
+      "gain_db": -5.35
+    },
+    {
+      "sound": "voice:trophy",
+      "file": "ZoomTown/Resources/Audio/voice/it/trophy.m4a",
+      "time": 20.833,
+      "gain_db": 0.0
+    }
+  ],
+  "loudness": {
+    "integrated_lufs": "-18.72",
+    "true_peak_db": "-0.77"
+  }
+}

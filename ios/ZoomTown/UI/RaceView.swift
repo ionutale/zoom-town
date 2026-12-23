@@ -245,6 +245,15 @@ struct RaceView: View {
             }
             wakeLock.update(phase: session.phase, sceneActive: newPhase == .active)
         }
+        #if DEBUG
+        // App Preview recording: drops the trophy after its hold so the
+        // scripted video ends on the three-star results card.
+        .onChange(of: PreviewScenario.shared.dismissTrophy) { _, dismiss in
+            if dismiss {
+                showTrophy = false
+            }
+        }
+        #endif
         .onDisappear {
             wakeLock.release()
             driver.stop()
@@ -522,6 +531,16 @@ final class RaceSceneDriver {
     func tick(delta: Double) {
         guard let session, let controls else { return }
         let dt = Float(min(max(delta, 0), CarTuning.maxStep))
+        #if DEBUG
+        if PreviewScenario.isActive, let track {
+            PreviewScenario.shared.drive(
+                controls: controls,
+                session: session,
+                track: track,
+                delta: Double(dt)
+            )
+        }
+        #endif
         let boost = controls.consumeBoost()
 
         if advancedDriving {
